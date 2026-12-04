@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Minus, Plus, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import { useCart } from "@/components/storefront/CartProvider";
+import { CartSkeleton } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/utils";
 
 export default function CartPage() {
@@ -37,9 +38,7 @@ export default function CartPage() {
       </div>
 
       {isLoading ? (
-        <div className="py-16 text-center text-sm text-muted">
-          Loading your shopping bag...
-        </div>
+        <CartSkeleton />
       ) : items.length === 0 ? (
         <div className="my-10 rounded-[8px] border border-border bg-cream-light px-6 py-16 text-center">
           <ShoppingBag className="mx-auto h-10 w-10 text-muted/60 mb-3" strokeWidth={1.3} />

@@ -17,7 +17,7 @@ async function AdminGuard({ children }: { children: React.ReactNode }) {
   await connection();
   const user = await getAuthenticatedUser();
   if (!user) {
-    redirect("/login?redirectTo=/admin");
+    redirect("/admin/login?redirectTo=/admin");
   }
 
   const isAdmin = await isAdminUser(user.id);
@@ -37,7 +37,7 @@ async function AdminGuard({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-background text-foreground print:bg-white">
+    <div className="zc-admin min-h-screen flex flex-col lg:flex-row bg-background text-foreground print:bg-white">
       <AdminSidebar adminEmail={user.email ?? "Administrator"} />
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 print:p-0">
         {children}

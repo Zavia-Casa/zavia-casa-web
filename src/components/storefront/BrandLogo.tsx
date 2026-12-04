@@ -1,40 +1,35 @@
+import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 interface BrandLogoProps {
   className?: string;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
+  priority?: boolean;
 }
 
-export function BrandLogo({ className, size = "md" }: BrandLogoProps) {
+const SIZE_CLASSES: Record<NonNullable<BrandLogoProps["size"]>, string> = {
+  sm: "h-11",
+  md: "h-12 lg:h-[60px]",
+  lg: "h-24 sm:h-28",
+};
+
+export function BrandLogo({ className, size = "md", priority = false }: BrandLogoProps) {
   return (
     <Link
       href="/"
-      className={cn("inline-flex items-center gap-2.5 group focus:outline-none", className)}
+      className={cn("inline-flex items-center shrink-0 focus:outline-none", className)}
       aria-label="ZAVIA CASA — Fashion & Intimates Home"
     >
-      {/* Circular ZC Monogram */}
-      <span
-        className={cn(
-          "inline-flex items-center justify-center rounded-full border border-[#B59963] text-[#9A7E48] font-serif tracking-tight shrink-0 transition-colors group-hover:border-[#8F733E]",
-          size === "sm" ? "h-8 w-8 text-sm" : "h-9 w-9 sm:h-10 sm:w-10 text-base sm:text-lg"
-        )}
-      >
-        ZC
-      </span>
-      <span className="flex flex-col leading-none">
-        <span
-          className={cn(
-            "font-serif uppercase tracking-[0.09em] text-foreground font-medium",
-            size === "sm" ? "text-base" : "text-lg sm:text-[21px]"
-          )}
-        >
-          ZAVIA CASA
-        </span>
-        <span className="mt-0.5 text-[8.5px] sm:text-[9.5px] uppercase tracking-[0.18em] text-muted font-sans">
-          Fashion &amp; Intimates
-        </span>
-      </span>
+      <Image
+        src="/logo/logo.png"
+        alt="ZAVIA CASA — Fashion & Intimates"
+        width={1315}
+        height={1197}
+        priority={priority}
+        sizes="(min-width: 640px) 160px, 120px"
+        className={cn("w-auto object-contain", SIZE_CLASSES[size])}
+      />
     </Link>
   );
 }

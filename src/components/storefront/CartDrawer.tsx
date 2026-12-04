@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { X, Minus, Plus, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import { useCart } from "@/components/storefront/CartProvider";
+import { usePresence, useScrollLock } from "@/hooks/usePresence";
 import { formatMoney } from "@/lib/utils";
 
 export function CartDrawer() {
@@ -16,8 +17,10 @@ export function CartDrawer() {
     updateQuantity,
     removeItem,
   } = useCart();
+  const { rendered, state } = usePresence(isDrawerOpen);
+  useScrollLock(isDrawerOpen);
 
-  if (!isDrawerOpen) return null;
+  if (!rendered) return null;
 
   const remainingForFreeShipping = Math.max(
     0,
@@ -25,9 +28,10 @@ export function CartDrawer() {
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div className="fixed inset-0 z-50 flex justify-end" data-state={state}>
       <div
-        className="fixed inset-0 bg-espresso/40 backdrop-blur-[1px]"
+        data-state={state}
+        className="zc-overlay fixed inset-0 bg-espresso/40 backdrop-blur-[1px]"
         onClick={closeDrawer}
         aria-hidden="true"
       />
@@ -35,7 +39,8 @@ export function CartDrawer() {
         role="dialog"
         aria-modal="true"
         aria-label="Shopping bag"
-        className="relative z-10 w-full max-w-md h-full bg-cream-light border-l border-border flex flex-col"
+        data-state={state}
+        className="zc-drawer-right relative z-10 w-full max-w-md h-full bg-cream-light shadow-2xl flex flex-col"
       >
         {/* Header */}
         <div className="px-5 h-16 border-b border-border flex items-center justify-between">
@@ -68,7 +73,7 @@ export function CartDrawer() {
         )}
 
         {/* Items */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="zc-stagger flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {items.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center py-12">
               <ShoppingBag className="h-10 w-10 text-muted/60 mb-3" strokeWidth={1.3} />

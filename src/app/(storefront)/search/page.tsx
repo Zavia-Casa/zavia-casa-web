@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { CatalogSkeleton } from "@/components/ui/Skeleton";
 import { Search } from "lucide-react";
 import { queryActiveProducts } from "@/lib/catalog";
 import { ProductGrid } from "@/components/storefront/ProductGrid";
@@ -85,7 +86,7 @@ export default function SearchPage({
 
       <Suspense
         fallback={
-          <div className="py-12 text-sm text-muted">Searching catalog...</div>
+          <CatalogSkeleton withHeader={false} />
         }
       >
         <SearchResults searchParams={searchParams} />
