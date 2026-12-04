@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { lookupGuestOrderAction } from "@/actions/checkout";
-import { formatMoney } from "@/lib/utils";
+import { formatMoney, toSafeExternalHttpUrl } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Track Guest Order",
@@ -88,9 +88,9 @@ async function GuestOrderTracker({
             Shipment Tracking {order.courierName ? `(${order.courierName})` : ""}
           </p>
           <p className="text-muted">Tracking ID: {order.trackingId}</p>
-          {order.trackingUrl && (
+          {toSafeExternalHttpUrl(order.trackingUrl) && (
             <a
-              href={order.trackingUrl}
+              href={toSafeExternalHttpUrl(order.trackingUrl)!}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-block text-chocolate underline underline-offset-4"

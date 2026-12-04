@@ -25,6 +25,13 @@ export async function signInAction(input: {
   password: string;
 }): Promise<ActionResult<{ redirectTo: string }>> {
   try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!url || !/^https?:\/\//.test(url)) {
+      throw new ValidationError(
+        "Supabase URL is not configured. Set a valid https:// NEXT_PUBLIC_SUPABASE_URL in .env.local."
+      );
+    }
+
     const parsed = parseWithSchema(loginSchema, input);
     const supabase = await createClient();
 

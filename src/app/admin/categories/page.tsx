@@ -1,9 +1,9 @@
-import { requireAdminUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { AdminCategoriesClient } from "@/components/admin/AdminCategoriesClient";
 
 export default async function AdminCategoriesPage() {
-  await requireAdminUser();
+  await requireAdminPage();
   const admin = createAdminClient();
   const { data: categories } = await admin
     .from("categories")

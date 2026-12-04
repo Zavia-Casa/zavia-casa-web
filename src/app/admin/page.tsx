@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { requireAdminUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/utils";
 
 export default async function AdminOverviewPage() {
-  await requireAdminUser();
+  await requireAdminPage();
   const admin = createAdminClient();
 
   const [

@@ -2,7 +2,11 @@ import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { verifyRazorpayWebhookSignature } from "@/lib/razorpay";
-import { AuthenticationError, toSafeErrorPayload } from "@/lib/errors";
+import {
+  AuthenticationError,
+  toSafeErrorPayload,
+  ValidationError,
+} from "@/lib/errors";
 import type { Json } from "@/types/database";
 
 interface RazorpayWebhookPayload {
@@ -29,7 +33,12 @@ export async function POST(request: NextRequest) {
       throw new AuthenticationError("Invalid webhook signature.");
     }
 
-    const parsed = JSON.parse(rawBody) as RazorpayWebhookPayload;
+    let parsed: RazorpayWebhookPayload;
+    try {
+      parsed = JSON.parse(rawBody) as RazorpayWebhookPayload;
+    } catch {
+      throw new ValidationError("Malformed JSON webhook payload.");
+    }
     const eventType = parsed.event ?? "unknown";
     const eventId =
       request.headers.get("x-razorpay-event-id") ||

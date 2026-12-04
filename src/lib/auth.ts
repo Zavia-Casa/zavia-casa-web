@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { AuthenticationError, AuthorizationError } from "@/lib/errors";
@@ -7,10 +8,9 @@ import { AuthenticationError, AuthorizationError } from "@/lib/errors";
  * or null if not signed in or Supabase is not yet configured.
  */
 export async function getAuthenticatedUser(): Promise<User | null> {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey || !/^https?:\/\//.test(url)) {
     return null;
   }
 
@@ -70,6 +70,22 @@ export async function requireAdminUser(): Promise<User> {
   const admin = await isAdminUser(user.id);
   if (!admin) {
     throw new AuthorizationError("Administrator access is required.");
+  }
+  return user;
+}
+
+/**
+ * Server-Component page guard for /admin/* routes.
+ * Redirects unauthenticated users to /login instead of throwing during parallel SSR.
+ */
+export async function requireAdminPage(): Promise<User> {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    redirect("/login?redirectTo=/admin");
+  }
+  const admin = await isAdminUser(user.id);
+  if (!admin) {
+    redirect("/");
   }
   return user;
 }

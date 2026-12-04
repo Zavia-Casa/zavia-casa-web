@@ -12,7 +12,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (
+    !supabaseUrl ||
+    !supabaseAnonKey ||
+    !/^https?:\/\//.test(supabaseUrl)
+  ) {
     return supabaseResponse;
   }
 

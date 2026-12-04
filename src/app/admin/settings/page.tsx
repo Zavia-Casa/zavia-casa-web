@@ -1,10 +1,10 @@
-import { requireAdminUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth";
 import { getShippingConfig } from "@/lib/catalog";
 import { createAdminClient } from "@/lib/supabase/server";
 import { AdminSettingsClient } from "@/components/admin/AdminSettingsClient";
 
 export default async function AdminSettingsPage() {
-  await requireAdminUser();
+  await requireAdminPage();
   const [shippingConfig, admin] = await Promise.all([
     getShippingConfig(),
     Promise.resolve(createAdminClient()),

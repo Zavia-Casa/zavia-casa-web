@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Printer, MessageCircle } from "lucide-react";
-import { requireAdminUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
   buildAdminWhatsAppUrl,
@@ -15,7 +15,7 @@ export default async function AdminOrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireAdminUser();
+  await requireAdminPage();
   const { id } = await params;
   const admin = createAdminClient();
 

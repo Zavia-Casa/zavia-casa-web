@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireAdminUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { AdminOrdersTable } from "@/components/admin/AdminOrdersTable";
 
@@ -34,7 +34,7 @@ export default async function AdminOrdersPage({
     page?: string;
   }>;
 }) {
-  await requireAdminUser();
+  await requireAdminPage();
   const params = await searchParams;
   const q = params.q?.trim() || "";
   const statusFilter = parseOrderStatus(params.status?.trim());

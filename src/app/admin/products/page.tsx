@@ -1,9 +1,9 @@
-import { requireAdminUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { AdminProductsClient } from "@/components/admin/AdminProductsClient";
 
 export default async function AdminProductsPage() {
-  await requireAdminUser();
+  await requireAdminPage();
   const admin = createAdminClient();
 
   const [{ data: products }, { data: categories }, { data: images }, { data: variants }] =

@@ -226,6 +226,9 @@ export async function cancelPendingOrderPaymentAction(
   razorpayOrderId: string
 ): Promise<ActionResult<void>> {
   try {
+    const ip = await getClientIp();
+    enforceRateLimit(`cancel_payment:${ip}`, 15, 60_000);
+
     const cleanOrderId = parseWithSchema(sanitizedString(5, 100), razorpayOrderId);
     const admin = createAdminClient();
 

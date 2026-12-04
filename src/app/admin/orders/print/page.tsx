@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { requireAdminUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { chunkAddressSlips } from "@/lib/admin/order-rules";
 import { PrintDocumentButton } from "@/components/admin/PrintDocumentButton";
@@ -10,7 +10,7 @@ export default async function PrintAddressSlipsPage({
 }: {
   searchParams: Promise<{ ids?: string }>;
 }) {
-  await requireAdminUser();
+  await requireAdminPage();
   const { ids } = await searchParams;
   const orderIds = (ids ?? "")
     .split(",")

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { sanitizeInternalRedirectPath } from "@/lib/utils";
 import {
   signInAction,
   signUpAction,
@@ -12,7 +13,7 @@ import {
   updateProfileAction,
 } from "@/actions/auth";
 
-export function LoginForm() {
+export function LoginForm({ redirectTo }: { redirectTo?: string }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [email, setEmail] = useState("");
@@ -28,7 +29,11 @@ export function LoginForm() {
         setError(result.error.message);
         return;
       }
-      router.push(result.data.redirectTo);
+      const target = sanitizeInternalRedirectPath(
+        redirectTo,
+        result.data.redirectTo
+      );
+      router.push(target);
       router.refresh();
     });
   }

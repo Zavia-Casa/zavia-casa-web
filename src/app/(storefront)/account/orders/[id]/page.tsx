@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatMoney } from "@/lib/utils";
+import { formatMoney, toSafeExternalHttpUrl } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Order Details",
@@ -96,9 +96,9 @@ async function CustomerOrderDetailContent({
           {order.tracking_id && (
             <p className="text-muted">Tracking ID: {order.tracking_id}</p>
           )}
-          {order.tracking_url && (
+          {toSafeExternalHttpUrl(order.tracking_url) && (
             <a
-              href={order.tracking_url}
+              href={toSafeExternalHttpUrl(order.tracking_url)!}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-chocolate font-medium underline underline-offset-4 pt-1"

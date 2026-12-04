@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { LoginForm } from "@/components/storefront/AuthForms";
 
 export const metadata: Metadata = {
@@ -8,7 +9,20 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function LoginPage() {
+async function LoginFormWrapper({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirectTo?: string }>;
+}) {
+  const { redirectTo } = await searchParams;
+  return <LoginForm redirectTo={redirectTo} />;
+}
+
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirectTo?: string }>;
+}) {
   return (
     <div className="mx-auto max-w-md px-4 sm:px-6 py-12 sm:py-16">
       <div className="rounded-[8px] border border-border bg-cream-light p-6 sm:p-8">
@@ -22,7 +36,9 @@ export default function LoginPage() {
           Welcome back to Zavia Casa.
         </p>
 
-        <LoginForm />
+        <Suspense fallback={<div className="py-8 text-center text-xs text-muted">Loading...</div>}>
+          <LoginFormWrapper searchParams={searchParams} />
+        </Suspense>
 
         <p className="mt-5 text-center text-xs text-muted">
           New to Zavia Casa?{" "}
