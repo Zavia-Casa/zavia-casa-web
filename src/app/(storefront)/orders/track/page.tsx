@@ -5,7 +5,9 @@ import { formatMoney } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Track Guest Order",
-  description: "Securely track your Zavia Casa guest order using your private tracking token.",
+  description:
+    "Securely track your Zavia Casa guest order using your private tracking token.",
+  robots: { index: false, follow: false },
 };
 
 async function GuestOrderTracker({
@@ -138,6 +140,30 @@ async function GuestOrderTracker({
           <span>{formatMoney(order.totalPaise, "INR")}</span>
         </div>
       </div>
+
+      {order.statusHistory.length > 0 && (
+        <div className="border-t border-border pt-4">
+          <h3 className="text-xs font-medium uppercase tracking-wider text-muted mb-3">
+            Order Timeline
+          </h3>
+          <ul className="space-y-3 text-xs">
+            {order.statusHistory.map((entry, idx) => (
+              <li
+                key={idx}
+                className="border-l-2 border-border-strong pl-3"
+              >
+                <p className="font-medium capitalize text-foreground">
+                  {entry.status.replace(/_/g, " ")}
+                </p>
+                {entry.note && <p className="text-muted mt-0.5">{entry.note}</p>}
+                <p className="text-[10px] text-muted mt-0.5">
+                  {new Date(entry.createdAt).toLocaleString("en-IN")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

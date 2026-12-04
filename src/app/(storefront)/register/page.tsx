@@ -5,6 +5,7 @@ import { RegisterForm } from "@/components/storefront/AuthForms";
 export const metadata: Metadata = {
   title: "Create Account",
   description: "Create a Zavia Casa account for faster checkout and order history.",
+  robots: { index: false, follow: false },
 };
 
 export default function RegisterPage() {

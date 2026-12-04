@@ -1,16 +1,29 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { getActiveCategories } from "@/lib/catalog";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import { STOREFRONT_CATEGORIES } from "@/lib/storefront-data";
 
-export function CategorySection() {
+export async function CategorySection() {
+  const dbCategories = await getActiveCategories();
+  const items =
+    dbCategories.length > 0
+      ? dbCategories.slice(0, 6).map((c) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          image: optimizeCloudinaryUrl(c.image_url, 600),
+        }))
+      : STOREFRONT_CATEGORIES;
+
   return (
     <section
       aria-label="Shop by category"
       className="mx-auto max-w-[1320px] px-3 sm:px-6 lg:px-8 pt-5 sm:pt-7"
     >
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        {STOREFRONT_CATEGORIES.map((category) => (
+        {items.map((category) => (
           <Link
             key={category.id}
             href={`/shop?category=${category.slug}`}

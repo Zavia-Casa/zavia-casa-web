@@ -10,6 +10,7 @@ import { ProfileForm, SignOutButton } from "@/components/storefront/AuthForms";
 export const metadata: Metadata = {
   title: "My Account",
   description: "Manage your Zavia Casa profile and view your order history.",
+  robots: { index: false, follow: false },
 };
 
 async function AccountContent() {
@@ -28,7 +29,9 @@ async function AccountContent() {
       .maybeSingle(),
     supabase
       .from("orders")
-      .select("id, order_number, total_paise, order_status, payment_status, created_at")
+      .select(
+        "id, order_number, total_paise, order_status, payment_status, courier_name, tracking_id, created_at"
+      )
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(20),
@@ -84,16 +87,20 @@ async function AccountContent() {
                   className="py-3.5 flex items-center justify-between gap-4 text-sm"
                 >
                   <div>
-                    <p className="font-medium text-foreground">
+                    <Link
+                      href={`/account/orders/${order.id}`}
+                      className="font-medium text-chocolate underline underline-offset-4 hover:text-espresso"
+                    >
                       Order #{order.order_number}
-                    </p>
-                    <p className="text-xs text-muted">
+                    </Link>
+                    <p className="text-xs text-muted mt-0.5">
                       {new Date(order.created_at).toLocaleDateString("en-IN", {
                         day: "numeric",
                         month: "short",
                         year: "numeric",
                       })}{" "}
-                      • {order.order_status}
+                      • <span className="capitalize">{order.order_status.replace(/_/g, " ")}</span>
+                      {order.courier_name ? ` • ${order.courier_name}` : ""}
                     </p>
                   </div>
                   <span className="font-medium text-foreground">

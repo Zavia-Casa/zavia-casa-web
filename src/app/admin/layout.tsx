@@ -1,7 +1,16 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getAuthenticatedUser, isAdminUser } from "@/lib/auth";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Admin Console",
+    template: "%s | ZAVIA CASA Admin",
+  },
+  robots: { index: false, follow: false },
+};
 
 async function AdminGuard({ children }: { children: React.ReactNode }) {
   const user = await getAuthenticatedUser();

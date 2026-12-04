@@ -50,6 +50,11 @@ export interface GuestOrderDetails {
     unitPricePaise: number;
     lineTotalPaise: number;
   }[];
+  statusHistory: {
+    status: string;
+    note: string | null;
+    createdAt: string;
+  }[];
 }
 
 function hashGuestToken(rawToken: string): string {
@@ -272,12 +277,19 @@ export async function lookupGuestOrderAction(
       throw new NotFoundError("No guest order matched that tracking link.");
     }
 
-    const { data: items } = await admin
-      .from("order_items")
-      .select(
-        "product_name, variant_size, variant_color, quantity, unit_price_paise, line_total_paise"
-      )
-      .eq("order_id", order.id);
+    const [{ data: items }, { data: history }] = await Promise.all([
+      admin
+        .from("order_items")
+        .select(
+          "product_name, variant_size, variant_color, quantity, unit_price_paise, line_total_paise"
+        )
+        .eq("order_id", order.id),
+      admin
+        .from("order_status_history")
+        .select("to_status, note, created_at")
+        .eq("order_id", order.id)
+        .order("created_at", { ascending: true }),
+    ]);
 
     return actionSuccess({
       orderNumber: order.order_number,
@@ -298,6 +310,11 @@ export async function lookupGuestOrderAction(
         quantity: i.quantity,
         unitPricePaise: i.unit_price_paise,
         lineTotalPaise: i.line_total_paise,
+      })),
+      statusHistory: (history ?? []).map((h) => ({
+        status: h.to_status,
+        note: h.note,
+        createdAt: h.created_at,
       })),
     });
   } catch (error) {

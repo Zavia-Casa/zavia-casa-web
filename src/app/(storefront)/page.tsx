@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { HeroSection } from "@/components/storefront/HeroSection";
 import { CategorySection } from "@/components/storefront/CategorySection";
 import {
@@ -11,7 +12,9 @@ export default function HomePage() {
   return (
     <>
       <HeroSection />
-      <CategorySection />
+      <Suspense fallback={<div className="h-48" />}>
+        <CategorySection />
+      </Suspense>
       <NewArrivalsBanner />
       <DualPromoBanners />
       <InstagramGallery />

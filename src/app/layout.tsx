@@ -16,13 +16,29 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+  "https://zaviacasa.com";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
     default: "ZAVIA CASA — Fashion & Intimates",
     template: "%s | ZAVIA CASA",
   },
   description:
     "Minimalist, refined fashion and intimates crafted in warm neutrals and timeless silhouettes.",
+  openGraph: {
+    type: "website",
+    siteName: "ZAVIA CASA",
+    title: "ZAVIA CASA — Fashion & Intimates",
+    description:
+      "Minimalist, refined fashion and intimates crafted in warm neutrals and timeless silhouettes.",
+    url: siteUrl,
+  },
+  alternates: {
+    canonical: "/",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -7,6 +7,7 @@ import { CheckoutForm } from "@/components/storefront/CheckoutForm";
 export const metadata: Metadata = {
   title: "Checkout",
   description: "Complete your Zavia Casa order securely as a guest or registered customer.",
+  robots: { index: false, follow: false },
 };
 
 async function CheckoutLoader() {

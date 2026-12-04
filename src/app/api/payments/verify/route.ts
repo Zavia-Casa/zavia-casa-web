@@ -5,6 +5,7 @@ import {
   fetchRazorpayPayment,
   verifyRazorpayPaymentSignature,
 } from "@/lib/razorpay";
+import { processEmailOutboxBatch } from "@/lib/brevo";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   AppError,
@@ -85,6 +86,15 @@ export async function POST(request: NextRequest) {
 
     if (finalizeError || !finalizeRaw) {
       throw new AppError("PAYMENT_ERROR", "Unable to finalize order.", 500);
+    }
+
+    // Best-effort immediate dispatch of queued order confirmation email via Brevo
+    if (process.env.BREVO_API_KEY && process.env.BREVO_SENDER_EMAIL) {
+      try {
+        await processEmailOutboxBatch(5);
+      } catch {
+        // Outbox remains pending for retry if Brevo is temporarily unavailable
+      }
     }
 
     return NextResponse.json({ success: true, data: finalizeRaw });

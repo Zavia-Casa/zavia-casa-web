@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Heart } from "lucide-react";
 import type { CatalogProduct } from "@/lib/catalog";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import { formatMoney, cn } from "@/lib/utils";
 
 interface ProductCardProps {
@@ -17,8 +18,10 @@ export function ProductCard({ product }: ProductCardProps) {
     product.compare_at_price_paise !== null &&
     product.compare_at_price_paise > product.price_paise;
 
-  const primaryImage =
-    product.images[0]?.cloudinary_url || "/images/banner-new-arrivals.jpg";
+  const primaryImage = optimizeCloudinaryUrl(
+    product.images[0]?.cloudinary_url,
+    700
+  );
   const altText = product.images[0]?.alt_text || product.name;
 
   return (

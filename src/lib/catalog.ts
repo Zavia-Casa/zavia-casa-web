@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { cacheLife } from "next/cache";
+import { createPublicAnonClient } from "@/lib/supabase/public";
 import type { PaginatedResult } from "@/types";
 
 export type ProductSortOption = "newest" | "price_asc" | "price_desc" | "featured";
@@ -62,20 +63,16 @@ const DEFAULT_SHIPPING_CONFIG: ShippingConfig = {
   standardShippingPaise: 9900,
 };
 
-function isSupabaseConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
-}
-
 export async function getShippingConfig(): Promise<ShippingConfig> {
-  if (!isSupabaseConfigured()) {
+  "use cache";
+  cacheLife("minutes");
+
+  const supabase = createPublicAnonClient();
+  if (!supabase) {
     return DEFAULT_SHIPPING_CONFIG;
   }
 
   try {
-    const supabase = await createClient();
     const { data } = await supabase
       .from("site_settings")
       .select("value")
@@ -109,9 +106,12 @@ export async function getShippingConfig(): Promise<ShippingConfig> {
 }
 
 export async function getActiveCategories(): Promise<CatalogCategory[]> {
-  if (!isSupabaseConfigured()) return [];
+  "use cache";
+  cacheLife("minutes");
 
-  const supabase = await createClient();
+  const supabase = createPublicAnonClient();
+  if (!supabase) return [];
+
   const { data } = await supabase
     .from("categories")
     .select("id, name, slug, description, image_url, display_order")
@@ -122,9 +122,12 @@ export async function getActiveCategories(): Promise<CatalogCategory[]> {
 }
 
 export async function getActiveCollections(): Promise<CatalogCollection[]> {
-  if (!isSupabaseConfigured()) return [];
+  "use cache";
+  cacheLife("minutes");
 
-  const supabase = await createClient();
+  const supabase = createPublicAnonClient();
+  if (!supabase) return [];
+
   const { data } = await supabase
     .from("collections")
     .select("id, name, slug, subtitle, description, image_url, display_order")
@@ -137,9 +140,12 @@ export async function getActiveCollections(): Promise<CatalogCollection[]> {
 export async function getCollectionBySlug(
   slug: string
 ): Promise<CatalogCollection | null> {
-  if (!isSupabaseConfigured()) return null;
+  "use cache";
+  cacheLife("minutes");
 
-  const supabase = await createClient();
+  const supabase = createPublicAnonClient();
+  if (!supabase) return null;
+
   const { data } = await supabase
     .from("collections")
     .select("id, name, slug, subtitle, description, image_url, display_order")
@@ -166,11 +172,10 @@ export async function queryActiveProducts(
   const page = Math.max(1, options.page ?? 1);
   const pageSize = Math.min(48, Math.max(1, options.pageSize ?? 12));
 
-  if (!isSupabaseConfigured()) {
+  const supabase = createPublicAnonClient();
+  if (!supabase) {
     return { items: [], total: 0, page, pageSize, hasMore: false };
   }
-
-  const supabase = await createClient();
 
   let categoryIdFilter: string | undefined;
   if (options.categorySlug && options.categorySlug !== "all") {
@@ -329,9 +334,12 @@ export async function queryActiveProducts(
 export async function getActiveProductBySlug(
   slug: string
 ): Promise<CatalogProduct | null> {
-  if (!isSupabaseConfigured()) return null;
+  "use cache";
+  cacheLife("minutes");
 
-  const supabase = await createClient();
+  const supabase = createPublicAnonClient();
+  if (!supabase) return null;
+
   const { data: product } = await supabase
     .from("products")
     .select(

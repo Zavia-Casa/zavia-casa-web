@@ -1,28 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Mail, Check } from "lucide-react";
 import { emailSchema } from "@/lib/validations/common";
+import { subscribeNewsletterAction } from "@/actions/newsletter";
 
 export function NewsletterSection() {
+  const [isPending, startTransition] = useTransition();
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "error" | "subscribed">("idle");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [feedback, setFeedback] = useState("");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const parsed = emailSchema.safeParse(email);
     if (!parsed.success) {
       setStatus("error");
-      setErrorMessage(
+      setFeedback(
         parsed.error.issues[0]?.message ?? "Please enter a valid email address."
       );
       return;
     }
 
-    setStatus("subscribed");
-    setErrorMessage("");
-    setEmail("");
+    setStatus("idle");
+    setFeedback("");
+
+    startTransition(async () => {
+      const result = await subscribeNewsletterAction(parsed.data);
+      if (!result.success) {
+        setStatus("error");
+        setFeedback(result.error.message);
+        return;
+      }
+
+      setStatus("subscribed");
+      setFeedback(result.data.message);
+      setEmail("");
+    });
   }
 
   return (
@@ -42,7 +56,8 @@ export function NewsletterSection() {
                 Join Zavia Casa
               </h2>
               <p className="mt-0.5 text-[12px] sm:text-[13px] text-foreground/80">
-                Subscribe for early access to new arrivals, exclusive offers, and style inspiration.
+                Subscribe for early access to new arrivals, exclusive offers, and
+                style inspiration.
               </p>
             </div>
           </div>
@@ -52,9 +67,7 @@ export function NewsletterSection() {
             {status === "subscribed" ? (
               <div className="flex items-center gap-2 rounded-[5px] border border-border-strong bg-cream-light px-4 py-2.5 text-[13px] text-foreground">
                 <Check className="h-4 w-4 text-chocolate shrink-0" />
-                <span>
-                  Thank you for subscribing. You are on the Zavia Casa early-access list.
-                </span>
+                <span>{feedback}</span>
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="flex gap-2">
@@ -75,15 +88,16 @@ export function NewsletterSection() {
                 />
                 <button
                   type="submit"
-                  className="shrink-0 rounded-[5px] bg-chocolate px-5 sm:px-6 py-2.5 text-[13px] font-medium text-cream-light hover:bg-espresso transition-colors"
+                  disabled={isPending}
+                  className="shrink-0 rounded-[5px] bg-chocolate px-5 sm:px-6 py-2.5 text-[13px] font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60"
                 >
-                  Subscribe
+                  {isPending ? "Joining..." : "Subscribe"}
                 </button>
               </form>
             )}
             {status === "error" && (
               <p className="mt-1.5 text-xs text-[#8A2C2C]" role="alert">
-                {errorMessage}
+                {feedback}
               </p>
             )}
           </div>
