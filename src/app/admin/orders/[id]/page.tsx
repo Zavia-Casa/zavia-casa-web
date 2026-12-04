@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { ArrowLeft, Printer, MessageCircle } from "lucide-react";
 import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -10,7 +11,7 @@ import {
 import { OrderStatusForm } from "@/components/admin/OrderStatusForm";
 import { formatMoney } from "@/lib/utils";
 
-export default async function AdminOrderDetailPage({
+async function AdminOrderDetailContent({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -60,15 +61,7 @@ export default async function AdminOrderDetailPage({
   }
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/admin/orders"
-        className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-chocolate"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        <span>Back to Orders</span>
-      </Link>
-
+    <>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
         <div>
           <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
@@ -118,7 +111,6 @@ export default async function AdminOrderDetailPage({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Items, Customer, Address, Payments */}
         <div className="lg:col-span-8 space-y-6">
           <section className="rounded-[8px] border border-border bg-cream-light p-5">
             <h2 className="font-serif text-xl text-foreground mb-3">
@@ -231,7 +223,6 @@ export default async function AdminOrderDetailPage({
           </section>
         </div>
 
-        {/* Right: Status Update & History */}
         <div className="lg:col-span-4 space-y-6">
           <section className="rounded-[8px] border border-border bg-cream-light p-5">
             <h2 className="font-serif text-xl text-foreground mb-4">
@@ -267,6 +258,32 @@ export default async function AdminOrderDetailPage({
           </section>
         </div>
       </div>
+    </>
+  );
+}
+
+export default function AdminOrderDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <div className="space-y-6">
+      <Link
+        href="/admin/orders"
+        className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-chocolate"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        <span>Back to Orders</span>
+      </Link>
+
+      <Suspense
+        fallback={
+          <div className="py-12 text-sm text-muted">Loading order details...</div>
+        }
+      >
+        <AdminOrderDetailContent params={params} />
+      </Suspense>
     </div>
   );
 }
