@@ -50,4 +50,4 @@ In **Razorpay Dashboard → Settings → Webhooks → Add New Webhook**:
 
 ## 6. Vercel Cron
 
-`vercel.json` schedules `/api/cron/cleanup-reservations` every 5 minutes (`*/5 * * * *`) to release expired inventory reservations and cancel unpaid pending orders.
+`vercel.json` schedules `/api/cron/cleanup-reservations` daily (`0 0 * * *`) so it is compatible with Vercel Hobby plans. Note that `create_order_with_reservations` also automatically releases expired reservations on-demand during checkout. If you want 5-minute periodic cleanup on Hobby, trigger `/api/cron/cleanup-reservations` from an external scheduler with `Authorization: Bearer <CRON_SECRET>`, or upgrade to Vercel Pro for `*/5 * * * *`.
