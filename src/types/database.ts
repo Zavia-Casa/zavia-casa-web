@@ -20,7 +20,8 @@ export type OrderStatus =
   | "shipped"
   | "delivered"
   | "cancelled"
-  | "refunded";
+  | "refunded"
+  | "reconciliation_required";
 
 export type ReservationStatus = "active" | "consumed" | "released" | "expired";
 export type PaymentRecordStatus =
@@ -546,6 +547,7 @@ export interface Database {
           status: EmailOutboxStatus;
           attempts: number;
           last_error: string | null;
+          dedup_key: string | null;
           scheduled_at: string;
           sent_at: string | null;
           created_at: string;
@@ -559,6 +561,7 @@ export interface Database {
           status?: EmailOutboxStatus;
           attempts?: number;
           last_error?: string | null;
+          dedup_key?: string | null;
           scheduled_at?: string;
           sent_at?: string | null;
           created_at?: string;
@@ -572,6 +575,7 @@ export interface Database {
           status?: EmailOutboxStatus;
           attempts?: number;
           last_error?: string | null;
+          dedup_key?: string | null;
           scheduled_at?: string;
           sent_at?: string | null;
           created_at?: string;
@@ -656,6 +660,48 @@ export interface Database {
       is_admin: {
         Args: Record<string, never>;
         Returns: boolean;
+      };
+      create_order_with_reservations: {
+        Args: {
+          p_idempotency_key: string;
+          p_order_number: string;
+          p_user_id: string | null;
+          p_customer_name: string;
+          p_customer_email: string;
+          p_customer_phone: string;
+          p_address_line1: string;
+          p_landmark: string | null;
+          p_city: string;
+          p_district: string | null;
+          p_state: string;
+          p_postal_code: string;
+          p_guest_token_hash: string | null;
+          p_items: Json;
+          p_reservation_minutes?: number;
+        };
+        Returns: Json;
+      };
+      finalize_order_payment: {
+        Args: {
+          p_order_id: string;
+          p_provider_order_id: string;
+          p_provider_payment_id: string;
+          p_amount_paise: number;
+          p_currency: string;
+        };
+        Returns: Json;
+      };
+      mark_order_payment_failed: {
+        Args: {
+          p_order_id: string;
+          p_provider_order_id: string | null;
+          p_reason?: string;
+        };
+        Returns: Json;
+      };
+      release_expired_reservations: {
+        Args: Record<string, never>;
+        Returns: Json;
       };
     };
     Enums: Record<string, never>;

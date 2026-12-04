@@ -4,18 +4,18 @@ import crypto from "crypto";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getAuthenticatedUser } from "@/lib/auth";
-import { getShippingConfig } from "@/lib/catalog";
 import { requireServerVar } from "@/lib/env";
 import {
   actionError,
   actionSuccess,
+  AppError,
   ConflictError,
   NotFoundError,
   ValidationError,
 } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { prepareOrderPaymentHook } from "@/lib/checkout/reservation-hook";
-import { parseWithSchema } from "@/lib/validations/common";
+import { createRazorpayOrder } from "@/lib/razorpay";
+import { parseWithSchema, sanitizedString } from "@/lib/validations/common";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
 import type { ActionResult } from "@/types";
 
@@ -26,6 +26,8 @@ export interface CreateOrderResult {
   totalPaise: number;
   isGuest: boolean;
   guestTrackingPath: string | null;
+  razorpayOrderId: string;
+  razorpayKeyId: string;
 }
 
 export interface GuestOrderDetails {
@@ -81,197 +83,162 @@ export async function createOrderAction(
     const user = await getAuthenticatedUser();
     const admin = createAdminClient();
 
-    // 1. Idempotency check: prevent duplicate submissions
-    const { data: existingOrder } = await admin
-      .from("orders")
-      .select(
-        "order_number, subtotal_paise, shipping_paise, total_paise, user_id"
-      )
-      .eq("idempotency_key", parsed.idempotencyKey)
-      .maybeSingle();
-
-    if (existingOrder) {
-      return actionSuccess({
-        orderNumber: existingOrder.order_number,
-        subtotalPaise: existingOrder.subtotal_paise,
-        shippingPaise: existingOrder.shipping_paise,
-        totalPaise: existingOrder.total_paise,
-        isGuest: existingOrder.user_id === null,
-        guestTrackingPath: null,
-      });
+    const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+    if (!razorpayKeyId) {
+      throw new AppError(
+        "PAYMENT_ERROR",
+        "Payment gateway is not configured.",
+        500
+      );
     }
 
-    // 2. Consolidate quantities by variantId
-    const quantityByVariant = new Map<string, number>();
-    for (const item of parsed.items) {
-      const next = (quantityByVariant.get(item.variantId) ?? 0) + item.quantity;
-      if (next > 20) {
-        throw new ValidationError("Maximum quantity per item is 20.");
-      }
-      quantityByVariant.set(item.variantId, next);
-    }
-
-    const variantIds = Array.from(quantityByVariant.keys());
-
-    // 3. Authoritative server-side product, variant, and stock validation
-    const { data: variants, error: variantsError } = await admin
-      .from("product_variants")
-      .select("id, product_id, sku, size, color, stock_quantity, is_active")
-      .in("id", variantIds);
-
-    if (variantsError || !variants || variants.length !== variantIds.length) {
-      throw new ValidationError("One or more selected items are unavailable.");
-    }
-
-    const productIds = Array.from(new Set(variants.map((v) => v.product_id)));
-    const { data: products, error: productsError } = await admin
-      .from("products")
-      .select("id, name, price_paise, is_active")
-      .in("id", productIds);
-
-    if (productsError || !products) {
-      throw new ValidationError("Unable to verify product catalog.");
-    }
-
-    const productMap = new Map(products.map((p) => [p.id, p]));
-
-    let subtotalPaise = 0;
-    const snapshotItems: {
-      product_id: string;
-      variant_id: string;
-      product_name: string;
-      variant_size: string;
-      variant_color: string;
-      sku: string;
-      unit_price_paise: number;
-      quantity: number;
-      line_total_paise: number;
-    }[] = [];
-
-    for (const variant of variants) {
-      const qty = quantityByVariant.get(variant.id) ?? 0;
-      const product = productMap.get(variant.product_id);
-
-      if (!variant.is_active || !product || !product.is_active) {
-        throw new ValidationError(
-          "One or more items in your bag are no longer available."
-        );
-      }
-
-      if (variant.stock_quantity < qty) {
-        throw new ConflictError(
-          `Insufficient stock for ${product.name} (${variant.color}, ${variant.size}).`
-        );
-      }
-
-      if (product.price_paise < 0) {
-        throw new ValidationError("Invalid product pricing configuration.");
-      }
-
-      const lineTotal = product.price_paise * qty;
-      subtotalPaise += lineTotal;
-
-      snapshotItems.push({
-        product_id: product.id,
-        variant_id: variant.id,
-        product_name: product.name,
-        variant_size: variant.size,
-        variant_color: variant.color,
-        sku: variant.sku,
-        unit_price_paise: product.price_paise,
-        quantity: qty,
-        line_total_paise: lineTotal,
-      });
-    }
-
-    // 4. Configurable server-side shipping calculation
-    const shippingConfig = await getShippingConfig();
-    const shippingPaise =
-      subtotalPaise >= shippingConfig.freeShippingThresholdPaise
-        ? 0
-        : shippingConfig.standardShippingPaise;
-    const discountPaise = 0;
-    const totalPaise = subtotalPaise - discountPaise + shippingPaise;
-
-    // 5. Cryptographic guest tracking token (hash stored in DB; raw token returned once)
     const isGuest = user === null;
     const rawGuestToken = isGuest
       ? crypto.randomBytes(32).toString("base64url")
       : null;
     const guestTokenHash = rawGuestToken ? hashGuestToken(rawGuestToken) : null;
-
     const orderNumber = generateOrderNumber();
 
-    const { data: createdOrder, error: orderError } = await admin
-      .from("orders")
-      .insert({
-        order_number: orderNumber,
-        user_id: user?.id ?? null,
-        customer_name: parsed.fullName,
-        customer_email: parsed.email,
-        customer_phone: parsed.phone,
-        shipping_address_line1: parsed.addressLine1,
-        shipping_landmark: parsed.landmark,
-        shipping_city: parsed.city,
-        shipping_district: parsed.district,
-        shipping_state: parsed.state,
-        shipping_postal_code: parsed.pinCode,
-        shipping_country: "IN",
-        subtotal_paise: subtotalPaise,
-        discount_paise: discountPaise,
-        shipping_paise: shippingPaise,
-        total_paise: totalPaise,
-        payment_status: "pending",
-        order_status: "pending",
-        guest_tracking_token_hash: guestTokenHash,
-        idempotency_key: parsed.idempotencyKey,
-      })
-      .select("id, order_number")
-      .single();
-
-    if (orderError || !createdOrder) {
-      throw new ValidationError("Unable to create order. Please try again.");
-    }
-
-    await admin.from("order_items").insert(
-      snapshotItems.map((item) => ({
-        order_id: createdOrder.id,
-        ...item,
-      }))
+    // 1. Atomic transactional reservation + pending order creation
+    const { data: rpcRaw, error: rpcError } = await admin.rpc(
+      "create_order_with_reservations",
+      {
+        p_idempotency_key: parsed.idempotencyKey,
+        p_order_number: orderNumber,
+        p_user_id: user?.id ?? null,
+        p_customer_name: parsed.fullName,
+        p_customer_email: parsed.email,
+        p_customer_phone: parsed.phone,
+        p_address_line1: parsed.addressLine1,
+        p_landmark: parsed.landmark,
+        p_city: parsed.city,
+        p_district: parsed.district,
+        p_state: parsed.state,
+        p_postal_code: parsed.pinCode,
+        p_guest_token_hash: guestTokenHash,
+        p_items: parsed.items.map((i) => ({
+          variant_id: i.variantId,
+          quantity: i.quantity,
+        })),
+        p_reservation_minutes: 15,
+      }
     );
 
-    await admin.from("order_status_history").insert({
-      order_id: createdOrder.id,
-      from_status: null,
-      to_status: "pending",
-      note: isGuest
-        ? "Guest order created (awaiting payment stage)"
-        : "Customer order created (awaiting payment stage)",
-      changed_by: user?.id ?? null,
-    });
-
-    if (user) {
-      await admin.from("cart_items").delete().eq("user_id", user.id);
+    if (rpcError || !rpcRaw) {
+      if (rpcError?.code === "P0002") {
+        throw new ConflictError(
+          rpcError.message || "Insufficient stock for one or more items."
+        );
+      }
+      throw new ValidationError(
+        rpcError?.message || "Unable to reserve inventory for checkout."
+      );
     }
 
-    // Integration hook for Stage 4 reservation & Razorpay workflow
-    await prepareOrderPaymentHook({
-      orderId: createdOrder.id,
-      orderNumber: createdOrder.order_number,
-      totalPaise,
+    const rpcResult = rpcRaw as {
+      is_duplicate: boolean;
+      order_id: string;
+      order_number: string;
+      subtotal_paise: number;
+      shipping_paise: number;
+      total_paise: number;
+    };
+
+    // 2. If duplicate checkout submission, reuse existing Razorpay order if present
+    if (rpcResult.is_duplicate) {
+      const { data: existingPayment } = await admin
+        .from("payments")
+        .select("provider_order_id")
+        .eq("order_id", rpcResult.order_id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (existingPayment?.provider_order_id) {
+        return actionSuccess({
+          orderNumber: rpcResult.order_number,
+          subtotalPaise: rpcResult.subtotal_paise,
+          shippingPaise: rpcResult.shipping_paise,
+          totalPaise: rpcResult.total_paise,
+          isGuest,
+          guestTrackingPath: null,
+          razorpayOrderId: existingPayment.provider_order_id,
+          razorpayKeyId,
+        });
+      }
+    }
+
+    // 3. Create Razorpay order strictly on the server
+    let razorpayOrderId: string;
+    try {
+      const rzpOrder = await createRazorpayOrder({
+        amountPaise: rpcResult.total_paise,
+        currency: "INR",
+        receipt: rpcResult.order_number,
+        notes: {
+          order_id: rpcResult.order_id,
+          order_number: rpcResult.order_number,
+        },
+      });
+      razorpayOrderId = rzpOrder.id;
+    } catch (gatewayError) {
+      // Release reserved stock immediately if Razorpay order initialization fails
+      await admin.rpc("mark_order_payment_failed", {
+        p_order_id: rpcResult.order_id,
+        p_provider_order_id: null,
+        p_reason: "Razorpay order initialization failed",
+      });
+      throw gatewayError;
+    }
+
+    await admin.from("payments").insert({
+      order_id: rpcResult.order_id,
+      provider: "razorpay",
+      provider_order_id: razorpayOrderId,
+      amount_paise: rpcResult.total_paise,
       currency: "INR",
+      status: "created",
     });
 
     return actionSuccess({
-      orderNumber: createdOrder.order_number,
-      subtotalPaise,
-      shippingPaise,
-      totalPaise,
+      orderNumber: rpcResult.order_number,
+      subtotalPaise: rpcResult.subtotal_paise,
+      shippingPaise: rpcResult.shipping_paise,
+      totalPaise: rpcResult.total_paise,
       isGuest,
       guestTrackingPath: rawGuestToken
         ? `/orders/track?token=${encodeURIComponent(rawGuestToken)}`
         : null,
+      razorpayOrderId,
+      razorpayKeyId,
     });
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+export async function cancelPendingOrderPaymentAction(
+  razorpayOrderId: string
+): Promise<ActionResult<void>> {
+  try {
+    const cleanOrderId = parseWithSchema(sanitizedString(5, 100), razorpayOrderId);
+    const admin = createAdminClient();
+
+    const { data: payment } = await admin
+      .from("payments")
+      .select("order_id")
+      .eq("provider_order_id", cleanOrderId)
+      .maybeSingle();
+
+    if (payment?.order_id) {
+      await admin.rpc("mark_order_payment_failed", {
+        p_order_id: payment.order_id,
+        p_provider_order_id: cleanOrderId,
+        p_reason: "Customer dismissed or failed Razorpay checkout",
+      });
+    }
+
+    return actionSuccess(undefined);
   } catch (error) {
     return actionError(error);
   }
