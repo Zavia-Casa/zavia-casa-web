@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { getAuthenticatedUser, isAdminUser } from "@/lib/auth";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 };
 
 async function AdminGuard({ children }: { children: React.ReactNode }) {
+  await connection();
   const user = await getAuthenticatedUser();
   if (!user) {
     redirect("/login?redirectTo=/admin");

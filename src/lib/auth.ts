@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { AuthenticationError, AuthorizationError } from "@/lib/errors";
@@ -49,6 +50,11 @@ export async function isAdminUser(userId?: string): Promise<boolean> {
     return false;
   }
 
+  const { data: rpcResult, error: rpcError } = await supabase.rpc("is_admin");
+  if (!rpcError && typeof rpcResult === "boolean") {
+    return rpcResult;
+  }
+
   const { data, error } = await supabase
     .from("admin_users")
     .select("id")
@@ -79,6 +85,7 @@ export async function requireAdminUser(): Promise<User> {
  * Redirects unauthenticated users to /login instead of throwing during parallel SSR.
  */
 export async function requireAdminPage(): Promise<User> {
+  await connection();
   const user = await getAuthenticatedUser();
   if (!user) {
     redirect("/login?redirectTo=/admin");

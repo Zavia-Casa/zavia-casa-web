@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/utils";
 
-export default async function AdminOverviewPage() {
+async function AdminOverviewContent() {
   await requireAdminPage();
   const admin = createAdminClient();
 
@@ -41,7 +42,9 @@ export default async function AdminOverviewPage() {
       .limit(1000),
     admin
       .from("orders")
-      .select("id, order_number, customer_name, total_paise, order_status, payment_status, created_at")
+      .select(
+        "id, order_number, customer_name, total_paise, order_status, payment_status, created_at"
+      )
       .order("created_at", { ascending: false })
       .limit(6),
   ]);
@@ -124,8 +127,12 @@ export default async function AdminOverviewPage() {
                       </Link>
                     </td>
                     <td className="py-2.5 pr-4">{order.customer_name}</td>
-                    <td className="py-2.5 pr-4 capitalize">{order.payment_status}</td>
-                    <td className="py-2.5 pr-4 capitalize">{order.order_status}</td>
+                    <td className="py-2.5 pr-4 capitalize">
+                      {order.payment_status}
+                    </td>
+                    <td className="py-2.5 pr-4 capitalize">
+                      {order.order_status}
+                    </td>
                     <td className="py-2.5 text-right font-medium">
                       {formatMoney(order.total_paise, "INR")}
                     </td>
@@ -137,5 +144,17 @@ export default async function AdminOverviewPage() {
         )}
       </section>
     </div>
+  );
+}
+
+export default function AdminOverviewPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-12 text-sm text-muted">Loading overview...</div>
+      }
+    >
+      <AdminOverviewContent />
+    </Suspense>
   );
 }
