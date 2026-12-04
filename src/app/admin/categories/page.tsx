@@ -1,8 +1,9 @@
+import { Suspense } from "react";
 import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { AdminCategoriesClient } from "@/components/admin/AdminCategoriesClient";
 
-export default async function AdminCategoriesPage() {
+async function AdminCategoriesContent() {
   await requireAdminPage();
   const admin = createAdminClient();
   const { data: categories } = await admin
@@ -10,6 +11,10 @@ export default async function AdminCategoriesPage() {
     .select("*")
     .order("display_order", { ascending: true });
 
+  return <AdminCategoriesClient categories={categories ?? []} />;
+}
+
+export default function AdminCategoriesPage() {
   return (
     <div className="space-y-6">
       <div className="border-b border-border pb-4">
@@ -19,7 +24,13 @@ export default async function AdminCategoriesPage() {
         <h1 className="mt-1 font-serif text-3xl text-foreground">Categories</h1>
       </div>
 
-      <AdminCategoriesClient categories={categories ?? []} />
+      <Suspense
+        fallback={
+          <div className="py-12 text-sm text-muted">Loading categories...</div>
+        }
+      >
+        <AdminCategoriesContent />
+      </Suspense>
     </div>
   );
 }

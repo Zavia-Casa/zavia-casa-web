@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { AdminOrdersTable } from "@/components/admin/AdminOrdersTable";
-
 import type { OrderStatus } from "@/types/database";
 
 const VALID_STATUSES: readonly OrderStatus[] = [
@@ -23,7 +23,7 @@ function parseOrderStatus(value?: string): OrderStatus | null {
     : null;
 }
 
-export default async function AdminOrdersPage({
+async function AdminOrdersContent({
   searchParams,
 }: {
   searchParams: Promise<{
@@ -78,15 +78,7 @@ export default async function AdminOrdersPage({
   const hasMore = from + (orders?.length ?? 0) < total;
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-border pb-4">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-          Fulfillment
-        </p>
-        <h1 className="mt-1 font-serif text-3xl text-foreground">Orders</h1>
-      </div>
-
-      {/* Filters */}
+    <>
       <form
         method="GET"
         action="/admin/orders"
@@ -160,6 +152,37 @@ export default async function AdminOrdersPage({
           )}
         </div>
       )}
+    </>
+  );
+}
+
+export default function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    q?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+    page?: string;
+  }>;
+}) {
+  return (
+    <div className="space-y-6">
+      <div className="border-b border-border pb-4">
+        <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
+          Fulfillment
+        </p>
+        <h1 className="mt-1 font-serif text-3xl text-foreground">Orders</h1>
+      </div>
+
+      <Suspense
+        fallback={
+          <div className="py-12 text-sm text-muted">Loading orders...</div>
+        }
+      >
+        <AdminOrdersContent searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }

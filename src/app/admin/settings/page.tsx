@@ -1,9 +1,10 @@
+import { Suspense } from "react";
 import { requireAdminPage } from "@/lib/auth";
 import { getShippingConfig } from "@/lib/catalog";
 import { createAdminClient } from "@/lib/supabase/server";
 import { AdminSettingsClient } from "@/components/admin/AdminSettingsClient";
 
-export default async function AdminSettingsPage() {
+async function AdminSettingsContent() {
   await requireAdminPage();
   const [shippingConfig, admin] = await Promise.all([
     getShippingConfig(),
@@ -12,19 +13,14 @@ export default async function AdminSettingsPage() {
 
   const { data: outboxRows } = await admin
     .from("email_outbox")
-    .select("id, recipient_email, template_key, status, attempts, last_error, created_at")
+    .select(
+      "id, recipient_email, template_key, status, attempts, last_error, created_at"
+    )
     .order("created_at", { ascending: false })
     .limit(20);
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-border pb-4">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-          Configuration
-        </p>
-        <h1 className="mt-1 font-serif text-3xl text-foreground">Settings</h1>
-      </div>
-
+    <>
       <AdminSettingsClient
         initialThresholdPaise={shippingConfig.freeShippingThresholdPaise}
         initialShippingPaise={shippingConfig.standardShippingPaise}
@@ -69,6 +65,27 @@ export default async function AdminSettingsPage() {
           </table>
         </div>
       </section>
+    </>
+  );
+}
+
+export default function AdminSettingsPage() {
+  return (
+    <div className="space-y-6">
+      <div className="border-b border-border pb-4">
+        <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
+          Configuration
+        </p>
+        <h1 className="mt-1 font-serif text-3xl text-foreground">Settings</h1>
+      </div>
+
+      <Suspense
+        fallback={
+          <div className="py-12 text-sm text-muted">Loading settings...</div>
+        }
+      >
+        <AdminSettingsContent />
+      </Suspense>
     </div>
   );
 }

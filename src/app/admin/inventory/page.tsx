@@ -1,8 +1,9 @@
+import { Suspense } from "react";
 import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { AdminInventoryClient } from "@/components/admin/AdminInventoryClient";
 
-export default async function AdminInventoryPage() {
+async function AdminInventoryContent() {
   await requireAdminPage();
   const admin = createAdminClient();
 
@@ -26,6 +27,10 @@ export default async function AdminInventoryPage() {
     isActive: v.is_active,
   }));
 
+  return <AdminInventoryClient rows={rows} />;
+}
+
+export default function AdminInventoryPage() {
   return (
     <div className="space-y-6">
       <div className="border-b border-border pb-4">
@@ -35,7 +40,13 @@ export default async function AdminInventoryPage() {
         <h1 className="mt-1 font-serif text-3xl text-foreground">Inventory</h1>
       </div>
 
-      <AdminInventoryClient rows={rows} />
+      <Suspense
+        fallback={
+          <div className="py-12 text-sm text-muted">Loading inventory...</div>
+        }
+      >
+        <AdminInventoryContent />
+      </Suspense>
     </div>
   );
 }
