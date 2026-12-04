@@ -1,26 +1,66 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* ZAVIA CASA — Core Brand Palette (matched to desktop & mobile references) */
+  --zc-cream: #f8f4ee;
+  --zc-cream-light: #fbf9f6;
+  --zc-ivory: #f3ede5;
+  --zc-beige: #ece3d8;
+  --zc-sand: #e5ddd2;
+  --zc-taupe: #c5b4a2;
+  --zc-gold: #b59963;
+  --zc-muted-brown: #7a6658;
+  --zc-chocolate: #2e2018;
+  --zc-espresso: #241710;
+
+  /* Semantic Tokens */
+  --background: var(--zc-cream);
+  --foreground: var(--zc-espresso);
+  --surface: var(--zc-ivory);
+  --surface-elevated: var(--zc-cream-light);
+  --surface-banner: var(--zc-beige);
+  --border: var(--zc-sand);
+  --border-strong: var(--zc-taupe);
+  --muted: var(--zc-muted-brown);
+  --accent: var(--zc-chocolate);
+  --accent-foreground: var(--zc-cream-light);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-banner: var(--surface-banner);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-cream: var(--zc-cream);
+  --color-cream-light: var(--zc-cream-light);
+  --color-ivory: var(--zc-ivory);
+  --color-beige: var(--zc-beige);
+  --color-sand: var(--zc-sand);
+  --color-taupe: var(--zc-taupe);
+  --color-gold: var(--zc-gold);
+  --color-muted-brown: var(--zc-muted-brown);
+  --color-chocolate: var(--zc-chocolate);
+  --color-espresso: var(--zc-espresso);
+
+  --font-serif: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, .font-serif {
+  font-family: var(--font-serif);
 }

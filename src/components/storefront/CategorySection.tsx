@@ -1,0 +1,39 @@
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { STOREFRONT_CATEGORIES } from "@/lib/storefront-data";
+
+export function CategorySection() {
+  return (
+    <section
+      aria-label="Shop by category"
+      className="mx-auto max-w-[1320px] px-3 sm:px-6 lg:px-8 pt-5 sm:pt-7"
+    >
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        {STOREFRONT_CATEGORIES.map((category) => (
+          <Link
+            key={category.id}
+            href={`/shop?category=${category.slug}`}
+            className="group flex flex-col overflow-hidden rounded-[8px] border border-border bg-cream-light transition-colors hover:border-border-strong"
+          >
+            <div className="relative aspect-[1/1.05] w-full overflow-hidden bg-ivory">
+              <Image
+                src={category.image}
+                alt={category.name}
+                fill
+                sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 16vw"
+                className="object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            </div>
+            <div className="flex flex-1 items-center justify-center px-2 py-2.5 sm:py-3 bg-ivory/75 border-t border-border/60 text-center">
+              <span className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13.5px] font-medium text-foreground group-hover:text-chocolate transition-colors">
+                <span>{category.name}</span>
+                <ArrowRight className="h-3 w-3 shrink-0 text-muted group-hover:translate-x-0.5 transition-transform" />
+              </span>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
