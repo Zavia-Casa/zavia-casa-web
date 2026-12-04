@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { requireAuthenticatedUser } from "@/lib/auth";
+import { isAdminUser, requireAuthenticatedUser } from "@/lib/auth";
 import {
   actionError,
   actionSuccess,
   AuthenticationError,
+  AuthorizationError,
   ValidationError,
 } from "@/lib/errors";
 import { parseWithSchema } from "@/lib/validations/common";
@@ -46,6 +47,45 @@ export async function signInAction(input: {
 
     revalidatePath("/", "layout");
     return actionSuccess({ redirectTo: "/account" });
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+export async function adminSignInAction(input: {
+  email: string;
+  password: string;
+}): Promise<ActionResult<{ redirectTo: string }>> {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!url || !/^https?:\/\//.test(url)) {
+      throw new ValidationError(
+        "Supabase URL is not configured. Set a valid https:// NEXT_PUBLIC_SUPABASE_URL in .env.local."
+      );
+    }
+
+    const parsed = parseWithSchema(loginSchema, input);
+    const supabase = await createClient();
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: parsed.email,
+      password: parsed.password,
+    });
+
+    if (error || !data.user) {
+      throw new AuthenticationError("Invalid administrator email or password.");
+    }
+
+    const isAdmin = await isAdminUser(data.user.id);
+    if (!isAdmin) {
+      await supabase.auth.signOut();
+      throw new AuthorizationError(
+        "This account does not have administrator access."
+      );
+    }
+
+    revalidatePath("/", "layout");
+    return actionSuccess({ redirectTo: "/admin" });
   } catch (error) {
     return actionError(error);
   }

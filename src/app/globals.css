@@ -2,8 +2,8 @@
 
 :root {
   /* ZAVIA CASA — Core Brand Palette (matched to desktop & mobile references) */
-  --zc-cream: #f8f4ee;
-  --zc-cream-light: #fbf9f6;
+  --zc-cream: #ffffff;
+  --zc-cream-light: #ffffff;
   --zc-ivory: #f3ede5;
   --zc-beige: #ece3d8;
   --zc-sand: #e5ddd2;
@@ -53,6 +53,24 @@
   --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+/* Remove all borders site-wide (includes border-*, divide-* utilities) */
+*,
+*::before,
+*::after {
+  border-width: 0 !important;
+  border-style: none !important;
+}
+
+/* Admin surface hierarchy: separate sidebar, cards, table headers & inputs via background color */
+.zc-admin {
+  --background: #ffffff;
+  --zc-cream-light: #f3ede5;
+  --zc-ivory: #ece3d8;
+  --zc-beige: #e4d8ca;
+  --surface: var(--zc-ivory);
+  --surface-elevated: var(--zc-cream-light);
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
@@ -63,4 +81,178 @@ body {
 
 h1, h2, h3, h4, .font-serif {
   font-family: var(--font-serif);
+}
+
+/* ==========================================================================
+   ZAVIA CASA — Motion system
+   Panels use data-state="open|closed" so they animate in on mount and
+   animate out before unmount (see usePresence hook).
+   ========================================================================== */
+
+:root {
+  --zc-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --zc-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --zc-enter: 380ms;
+  --zc-exit: 260ms;
+}
+
+@keyframes zc-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zc-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+@keyframes zc-slide-in-right { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes zc-slide-out-right { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes zc-slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes zc-slide-out-left { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+
+@keyframes zc-drop-in {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes zc-drop-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-10px); }
+}
+
+@keyframes zc-modal-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes zc-modal-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+
+@keyframes zc-fade-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes zc-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+/* Backdrop overlay */
+.zc-overlay[data-state="open"] { animation: zc-fade-in var(--zc-enter) var(--zc-ease-out) both; }
+.zc-overlay[data-state="closed"] { animation: zc-fade-out var(--zc-exit) var(--zc-ease-in) both; }
+
+/* Drawers */
+.zc-drawer-right[data-state="open"] { animation: zc-slide-in-right var(--zc-enter) var(--zc-ease-out) both; }
+.zc-drawer-right[data-state="closed"] { animation: zc-slide-out-right var(--zc-exit) var(--zc-ease-in) both; }
+.zc-drawer-left[data-state="open"] { animation: zc-slide-in-left var(--zc-enter) var(--zc-ease-out) both; }
+.zc-drawer-left[data-state="closed"] { animation: zc-slide-out-left var(--zc-exit) var(--zc-ease-in) both; }
+
+/* Dropdowns / search bar */
+.zc-drop[data-state="open"],
+.zc-drop:not([data-state]) { animation: zc-drop-in 260ms var(--zc-ease-out) both; }
+.zc-drop[data-state="closed"] { animation: zc-drop-out 200ms var(--zc-ease-in) both; }
+
+/* Centered modals */
+.zc-modal[data-state="open"] { animation: zc-modal-in 300ms var(--zc-ease-out) both; }
+.zc-modal[data-state="closed"] { animation: zc-modal-out 200ms var(--zc-ease-in) both; }
+
+/* Staggered children inside opened panels (cart items, menu links) */
+[data-state="open"] .zc-stagger > * {
+  animation: zc-fade-up 420ms var(--zc-ease-out) both;
+}
+[data-state="open"] .zc-stagger > *:nth-child(1) { animation-delay: 80ms; }
+[data-state="open"] .zc-stagger > *:nth-child(2) { animation-delay: 120ms; }
+[data-state="open"] .zc-stagger > *:nth-child(3) { animation-delay: 160ms; }
+[data-state="open"] .zc-stagger > *:nth-child(4) { animation-delay: 200ms; }
+[data-state="open"] .zc-stagger > *:nth-child(5) { animation-delay: 240ms; }
+[data-state="open"] .zc-stagger > *:nth-child(6) { animation-delay: 280ms; }
+[data-state="open"] .zc-stagger > *:nth-child(n + 7) { animation-delay: 320ms; }
+
+/* On-load entrance (hero, page transitions) */
+.zc-fade-up { animation: zc-fade-up 700ms var(--zc-ease-out) both; }
+.zc-delay-1 { animation-delay: 120ms; }
+.zc-delay-2 { animation-delay: 240ms; }
+.zc-delay-3 { animation-delay: 360ms; }
+.zc-page-enter { animation: zc-fade-in 450ms var(--zc-ease-out) both; }
+
+/* Scroll reveal (see Reveal component) */
+.zc-reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 800ms var(--zc-ease-out),
+    transform 800ms var(--zc-ease-out);
+  transition-delay: var(--zc-reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+.zc-reveal[data-revealed="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+/* Skeleton shimmer */
+.zc-skeleton {
+  background-color: var(--zc-ivory);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: zc-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+  .zc-reveal { opacity: 1; transform: none; }
+  .zc-skeleton { animation: none !important; }
+}
+
+/* ==========================================================================
+   ZAVIA CASA — Custom Scrollbar
+   Slim, refined warm-neutral scrollbar without default OS arrow buttons.
+   ========================================================================== */
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--zc-ivory);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--zc-taupe);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--zc-muted-brown);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--zc-chocolate);
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox fallback (scoped so Chromium keeps ::-webkit-scrollbar styling) */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--zc-taupe) var(--zc-ivory);
+  }
 }
