@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { requireAdminPage } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { chunkAddressSlips } from "@/lib/admin/order-rules";
 import { PrintDocumentButton } from "@/components/admin/PrintDocumentButton";
 
-export default async function PrintAddressSlipsPage({
+async function PrintAddressSlipsContent({
   searchParams,
 }: {
   searchParams: Promise<{ ids?: string }>;
@@ -31,21 +32,7 @@ export default async function PrintAddressSlipsPage({
   const pages = chunkAddressSlips(orders ?? [], 8);
 
   return (
-    <div className="space-y-6">
-      <style>{`
-        @media print {
-          @page {
-            size: A4 portrait;
-            margin: 8mm;
-          }
-          body {
-            background: #ffffff !important;
-            color: #000000 !important;
-          }
-        }
-      `}</style>
-
-      {/* Screen-only toolbar */}
+    <>
       <div className="print:hidden flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div className="flex items-center gap-3">
           <Link
@@ -56,8 +43,8 @@ export default async function PrintAddressSlipsPage({
             <span>Back to Orders</span>
           </Link>
           <span className="text-xs text-muted">
-            {orders?.length ?? 0} slip{orders?.length === 1 ? "" : "s"} ({pages.length} A4 page
-            {pages.length === 1 ? "" : "s"})
+            {orders?.length ?? 0} slip{orders?.length === 1 ? "" : "s"} (
+            {pages.length} A4 page{pages.length === 1 ? "" : "s"})
           </span>
         </div>
 
@@ -82,7 +69,9 @@ export default async function PrintAddressSlipsPage({
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between border-b border-neutral-300 pb-1 text-[10px] uppercase tracking-wider text-neutral-600">
-                      <span className="font-semibold text-black">ZAVIA CASA</span>
+                      <span className="font-semibold text-black">
+                        ZAVIA CASA
+                      </span>
                       <span>Order #{order.order_number}</span>
                     </div>
 
@@ -105,7 +94,8 @@ export default async function PrintAddressSlipsPage({
                           : ""}
                       </p>
                       <p className="font-semibold">
-                        {order.shipping_state} — PIN: {order.shipping_postal_code}
+                        {order.shipping_state} — PIN:{" "}
+                        {order.shipping_postal_code}
                       </p>
                     </div>
                   </div>
@@ -119,6 +109,39 @@ export default async function PrintAddressSlipsPage({
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+export default function PrintAddressSlipsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ids?: string }>;
+}) {
+  return (
+    <div className="space-y-6">
+      <style>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 8mm;
+          }
+          body {
+            background: #ffffff !important;
+            color: #000000 !important;
+          }
+        }
+      `}</style>
+
+      <Suspense
+        fallback={
+          <div className="py-12 text-sm text-muted">
+            Preparing address slips...
+          </div>
+        }
+      >
+        <PrintAddressSlipsContent searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }
