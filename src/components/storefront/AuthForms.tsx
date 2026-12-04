@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { sanitizeInternalRedirectPath } from "@/lib/utils";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import {
   signInAction,
   signUpAction,
@@ -13,7 +14,15 @@ import {
   updateProfileAction,
 } from "@/actions/auth";
 
-export function LoginForm({ redirectTo }: { redirectTo?: string }) {
+export function LoginForm({
+  redirectTo,
+  onSuccess,
+  onForgotPasswordClick,
+}: {
+  redirectTo?: string;
+  onSuccess?: () => void;
+  onForgotPasswordClick?: () => void;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [email, setEmail] = useState("");
@@ -29,6 +38,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
         setError(result.error.message);
         return;
       }
+      onSuccess?.();
       const target = sanitizeInternalRedirectPath(
         redirectTo,
         result.data.redirectTo
@@ -52,7 +62,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
           onChange={(e) => setEmail(e.target.value)}
           required
           placeholder="you@example.com"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
         />
       </div>
 
@@ -63,20 +73,20 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
           </label>
           <Link
             href="/forgot-password"
+            onClick={onForgotPasswordClick}
             className="text-[11px] text-muted hover:text-chocolate underline underline-offset-4"
           >
             Forgot password?
           </Link>
         </div>
-        <input
+        <PasswordInput
           id="login-password"
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
           placeholder="••••••••"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
         />
       </div>
 
@@ -97,7 +107,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
   );
 }
 
-export function RegisterForm() {
+export function RegisterForm({ onSuccess }: { onSuccess?: () => void } = {}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [fullName, setFullName] = useState("");
@@ -119,6 +129,7 @@ export function RegisterForm() {
         setVerificationSent(true);
         return;
       }
+      onSuccess?.();
       router.push("/account");
       router.refresh();
     });
@@ -126,7 +137,7 @@ export function RegisterForm() {
 
   if (verificationSent) {
     return (
-      <div className="mt-6 rounded-[6px] border border-border-strong bg-ivory p-4 text-xs leading-relaxed text-foreground">
+      <div className="mt-6 rounded-[6px] bg-white p-4 text-xs leading-relaxed text-foreground">
         <p className="font-medium">Verify your email address</p>
         <p className="mt-1 text-muted">
           We sent a confirmation link to your email. Please verify your address to
@@ -150,7 +161,7 @@ export function RegisterForm() {
           onChange={(e) => setFullName(e.target.value)}
           required
           placeholder="Your full name"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
         />
       </div>
 
@@ -166,7 +177,7 @@ export function RegisterForm() {
           onChange={(e) => setEmail(e.target.value)}
           required
           placeholder="you@example.com"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
         />
       </div>
 
@@ -174,16 +185,15 @@ export function RegisterForm() {
         <label htmlFor="reg-password" className="block text-xs font-medium text-foreground mb-1.5">
           Password
         </label>
-        <input
+        <PasswordInput
           id="reg-password"
-          type="password"
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
           minLength={8}
           placeholder="Minimum 8 characters"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
         />
       </div>
 
@@ -291,16 +301,15 @@ export function ResetPasswordForm() {
         <label htmlFor="new-password" className="block text-xs font-medium text-foreground mb-1.5">
           New Password
         </label>
-        <input
+        <PasswordInput
           id="new-password"
-          type="password"
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
           minLength={8}
           placeholder="Minimum 8 characters"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
         />
       </div>
 
@@ -308,9 +317,8 @@ export function ResetPasswordForm() {
         <label htmlFor="confirm-password" className="block text-xs font-medium text-foreground mb-1.5">
           Confirm Password
         </label>
-        <input
+        <PasswordInput
           id="confirm-password"
-          type="password"
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}

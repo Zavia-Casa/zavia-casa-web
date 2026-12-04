@@ -14,15 +14,18 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/storefront/BrandLogo";
 import { useCart } from "@/components/storefront/CartProvider";
+import { useAuthModal } from "@/components/storefront/AuthModalProvider";
 import {
   STOREFRONT_CATEGORIES,
   STOREFRONT_COLLECTIONS,
 } from "@/lib/storefront-data";
 import { cn } from "@/lib/utils";
+import { usePresence, useScrollLock } from "@/hooks/usePresence";
 
 export function Header() {
   const router = useRouter();
   const { cartCount, openDrawer } = useCart();
+  const { isAuthenticated, openAuthModal } = useAuthModal();
   const [openDropdown, setOpenDropdown] = useState<"shop" | "collections" | null>(
     null
   );
@@ -31,6 +34,9 @@ export function Header() {
   const [searchQuery, setSearchQuery] = useState("");
   const headerRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const search = usePresence(searchOpen, 200);
+  const mobileMenu = usePresence(mobileMenuOpen);
+  useScrollLock(mobileMenuOpen);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -77,7 +83,7 @@ export function Header() {
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-40 w-full bg-cream-light/95 backdrop-blur-sm border-b border-border"
+      className="sticky top-0 z-40 w-full bg-ivory/95 backdrop-blur-sm"
     >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 h-16 lg:h-[72px] flex items-center justify-between gap-4">
         {/* Mobile Hamburger */}
@@ -92,7 +98,7 @@ export function Header() {
         </button>
 
         {/* Brand Logo */}
-        <BrandLogo />
+        <BrandLogo priority />
 
         {/* Desktop Navigation */}
         <nav
@@ -130,7 +136,7 @@ export function Header() {
             </button>
 
             {openDropdown === "shop" && (
-              <div className="absolute left-0 top-full pt-1 w-60 z-50">
+              <div className="absolute left-0 top-full pt-1 w-60 z-50 zc-drop">
                 <div className="rounded-md border border-border bg-cream-light shadow-sm py-2">
                   <Link
                     href="/shop"
@@ -181,7 +187,7 @@ export function Header() {
             </button>
 
             {openDropdown === "collections" && (
-              <div className="absolute left-0 top-full pt-1 w-60 z-50">
+              <div className="absolute left-0 top-full pt-1 w-60 z-50 zc-drop">
                 <div className="rounded-md border border-border bg-cream-light shadow-sm py-2">
                   <Link
                     href="/collections"
@@ -226,13 +232,24 @@ export function Header() {
             <Search className="h-[19px] w-[19px]" strokeWidth={1.6} />
           </button>
 
-          <Link
-            href="/account"
-            aria-label="Account"
-            className="p-1 text-foreground hover:text-chocolate transition-colors"
-          >
-            <User className="h-[19px] w-[19px]" strokeWidth={1.6} />
-          </Link>
+          {isAuthenticated ? (
+            <Link
+              href="/account"
+              aria-label="Account"
+              className="p-1 text-foreground hover:text-chocolate transition-colors"
+            >
+              <User className="h-[19px] w-[19px]" strokeWidth={1.6} />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
+              aria-label="Sign in"
+              className="p-1 text-foreground hover:text-chocolate transition-colors"
+            >
+              <User className="h-[19px] w-[19px]" strokeWidth={1.6} />
+            </button>
+          )}
 
           <button
             type="button"
@@ -249,8 +266,8 @@ export function Header() {
       </div>
 
       {/* Expandable Search Bar */}
-      {searchOpen && (
-        <div className="border-t border-border bg-cream-light">
+      {search.rendered && (
+        <div data-state={search.state} className="zc-drop bg-ivory">
           <form
             onSubmit={handleSearchSubmit}
             className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3"
@@ -283,10 +300,11 @@ export function Header() {
       )}
 
       {/* Mobile Slide-Over Drawer */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+      {mobileMenu.rendered && (
+        <div className="fixed inset-0 z-50 lg:hidden flex" data-state={mobileMenu.state}>
           <div
-            className="fixed inset-0 bg-espresso/40 backdrop-blur-[1px]"
+            data-state={mobileMenu.state}
+            className="zc-overlay fixed inset-0 bg-espresso/40 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
@@ -294,7 +312,8 @@ export function Header() {
             role="dialog"
             aria-modal="true"
             aria-label="Mobile navigation"
-            className="relative z-10 w-[84%] max-w-xs h-full bg-cream-light border-r border-border flex flex-col overflow-y-auto"
+            data-state={mobileMenu.state}
+            className="zc-drawer-left relative z-10 w-[84%] max-w-xs h-full bg-cream-light shadow-2xl flex flex-col overflow-y-auto"
           >
             <div className="px-5 h-16 border-b border-border flex items-center justify-between">
               <BrandLogo size="sm" />
@@ -308,8 +327,8 @@ export function Header() {
               </button>
             </div>
 
-            <div className="p-5 space-y-6 flex-1">
-              <div className="space-y-2">
+            <div className="zc-stagger p-5 space-y-6 flex-1">
+              <div className="zc-stagger space-y-2">
                 <Link
                   href="/"
                   onClick={() => setMobileMenuOpen(false)}
@@ -367,21 +386,27 @@ export function Header() {
                 </ul>
               </div>
 
-              <div className="border-t border-border pt-4 flex gap-3">
-                <Link
-                  href="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex-1 text-center py-2.5 rounded-[5px] bg-chocolate text-cream-light text-xs font-medium"
+              <div className="pt-4 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal("login");
+                  }}
+                  className="flex-1 text-center py-2.5 rounded-[5px] bg-chocolate text-cream-light text-xs font-medium hover:bg-espresso transition-colors"
                 >
                   Sign In
-                </Link>
-                <Link
-                  href="/register"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex-1 text-center py-2.5 rounded-[5px] border border-border-strong text-foreground text-xs font-medium"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal("register");
+                  }}
+                  className="flex-1 text-center py-2.5 rounded-[5px] bg-ivory text-foreground text-xs font-medium hover:bg-beige transition-colors"
                 >
                   Register
-                </Link>
+                </button>
               </div>
             </div>
           </div>

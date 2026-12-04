@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ContentSkeleton } from "@/components/ui/Skeleton";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CheckoutForm } from "@/components/storefront/CheckoutForm";
@@ -50,7 +51,7 @@ export default function CheckoutPage() {
 
       <Suspense
         fallback={
-          <div className="py-12 text-sm text-muted">Loading checkout...</div>
+          <ContentSkeleton label="Loading checkout" />
         }
       >
         <CheckoutLoader />

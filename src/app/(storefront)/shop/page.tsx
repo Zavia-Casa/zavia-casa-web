@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CatalogSkeleton } from "@/components/ui/Skeleton";
 import {
   getActiveCategories,
   queryActiveProducts,
@@ -191,7 +192,7 @@ export default function ShopPage({
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       <Suspense
         fallback={
-          <div className="py-12 text-sm text-muted">Loading catalog...</div>
+          <CatalogSkeleton />
         }
       >
         <ShopCatalog searchParams={searchParams} />

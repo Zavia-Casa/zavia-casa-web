@@ -7,18 +7,30 @@ import {
 } from "@/components/storefront/PromoBanners";
 import { InstagramGallery } from "@/components/storefront/InstagramGallery";
 import { NewsletterSection } from "@/components/storefront/NewsletterSection";
+import { Reveal } from "@/components/ui/Reveal";
+import { CategorySectionSkeleton } from "@/components/ui/Skeleton";
 
 export default function HomePage() {
   return (
     <>
       <HeroSection />
-      <Suspense fallback={<div className="h-48" />}>
-        <CategorySection />
+      <Suspense fallback={<CategorySectionSkeleton />}>
+        <Reveal>
+          <CategorySection />
+        </Reveal>
       </Suspense>
-      <NewArrivalsBanner />
-      <DualPromoBanners />
-      <InstagramGallery />
-      <NewsletterSection />
+      <Reveal>
+        <NewArrivalsBanner />
+      </Reveal>
+      <Reveal>
+        <DualPromoBanners />
+      </Reveal>
+      <Reveal>
+        <InstagramGallery />
+      </Reveal>
+      <Reveal>
+        <NewsletterSection />
+      </Reveal>
     </>
   );
 }
