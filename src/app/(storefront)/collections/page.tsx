@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CollectionsSkeleton } from "@/components/ui/Skeleton";
 import { ArrowRight } from "lucide-react";
 import { getActiveCollections } from "@/lib/catalog";
 
@@ -88,7 +89,7 @@ export default function CollectionsPage() {
 
       <Suspense
         fallback={
-          <div className="py-12 text-sm text-muted">Loading collections...</div>
+          <CollectionsSkeleton />
         }
       >
         <CollectionsList />

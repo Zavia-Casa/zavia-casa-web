@@ -88,7 +88,7 @@ export async function requireAdminPage(): Promise<User> {
   await connection();
   const user = await getAuthenticatedUser();
   if (!user) {
-    redirect("/login?redirectTo=/admin");
+    redirect("/admin/login?redirectTo=/admin");
   }
   const admin = await isAdminUser(user.id);
   if (!admin) {

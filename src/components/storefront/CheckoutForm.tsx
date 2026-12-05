@@ -12,6 +12,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useCart } from "@/components/storefront/CartProvider";
+import { useAuthModal } from "@/components/storefront/AuthModalProvider";
 import {
   cancelPendingOrderPaymentAction,
   createOrderAction,
@@ -82,6 +83,7 @@ export function CheckoutForm({
     isLoading,
     clearCartAfterOrder,
   } = useCart();
+  const { openAuthModal } = useAuthModal();
 
   const [isPending, startTransition] = useTransition();
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
@@ -366,12 +368,13 @@ export function CheckoutForm({
             </p>
           </div>
           {!isAuthenticated && (
-            <Link
-              href="/login"
-              className="text-xs font-medium text-chocolate underline underline-offset-4"
+            <button
+              type="button"
+              onClick={() => openAuthModal("login", "/checkout")}
+              className="text-xs font-medium text-chocolate underline underline-offset-4 hover:text-espresso transition-colors"
             >
               Sign in instead
-            </Link>
+            </button>
           )}
         </div>
 

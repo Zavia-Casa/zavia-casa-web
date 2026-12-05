@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ProductDetailSkeleton } from "@/components/ui/Skeleton";
 import { ArrowLeft } from "lucide-react";
 import { getActiveProductBySlug } from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
@@ -101,7 +102,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
 
       <Suspense
         fallback={
-          <div className="py-12 text-sm text-muted">Loading piece...</div>
+          <ProductDetailSkeleton />
         }
       >
         <ProductDetailContent params={params} />

@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CollectionDetailSkeleton } from "@/components/ui/Skeleton";
 import { ArrowLeft } from "lucide-react";
 import { getCollectionBySlug, queryActiveProducts } from "@/lib/catalog";
 import { ProductGrid } from "@/components/storefront/ProductGrid";
@@ -93,7 +94,7 @@ export default function IndividualCollectionPage({
 
       <Suspense
         fallback={
-          <div className="py-12 text-sm text-muted">Loading collection...</div>
+          <CollectionDetailSkeleton />
         }
       >
         <CollectionContent params={params} />

@@ -46,12 +46,12 @@ const FOOTER_COLUMNS = [
 
 export function Footer() {
   return (
-    <footer className="bg-cream-light border-t border-border text-foreground">
+    <footer className="bg-ivory text-foreground">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-12 pb-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-10 border-b border-border">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-4">
-            <BrandLogo />
+            <BrandLogo size="lg" />
             <p className="text-[13px] leading-relaxed text-muted max-w-xs">
               Timeless fashion for the modern woman. Effortless style, every day.
             </p>
