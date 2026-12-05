@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/storefront/BrandLogo";
+import { FooterMobileAccordion } from "@/components/storefront/FooterMobileAccordion";
 import { STOREFRONT_INSTAGRAM_URL } from "@/lib/storefront-data";
 
 const FOOTER_COLUMNS = [
@@ -110,26 +111,30 @@ export function Footer() {
           </div>
 
           {/* Navigation Columns */}
-          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-8">
-            {FOOTER_COLUMNS.map((col) => (
-              <div key={col.title}>
-                <h3 className="text-[13px] font-semibold text-foreground mb-3.5 tracking-wide">
-                  {col.title}
-                </h3>
-                <ul className="space-y-2">
-                  {col.links.map((link) => (
-                    <li key={link.label}>
-                      <Link
-                        href={link.href}
-                        className="text-[12.5px] text-muted hover:text-chocolate transition-colors"
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          <div className="lg:col-span-8">
+            <FooterMobileAccordion columns={FOOTER_COLUMNS} />
+
+            <div className="hidden sm:grid sm:grid-cols-4 gap-8">
+              {FOOTER_COLUMNS.map((col) => (
+                <div key={col.title}>
+                  <h3 className="text-[13px] font-semibold text-foreground mb-3.5 tracking-wide">
+                    {col.title}
+                  </h3>
+                  <ul className="space-y-2">
+                    {col.links.map((link) => (
+                      <li key={link.label}>
+                        <Link
+                          href={link.href}
+                          className="text-[12.5px] text-muted hover:text-chocolate transition-colors"
+                        >
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 

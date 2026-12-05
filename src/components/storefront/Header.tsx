@@ -2,12 +2,13 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Search,
   User,
   ShoppingBag,
   ChevronDown,
+  ChevronRight,
   Menu,
   X,
   ArrowRight,
@@ -22,8 +23,17 @@ import {
 import { cn } from "@/lib/utils";
 import { usePresence, useScrollLock } from "@/hooks/usePresence";
 
+const MOBILE_NAV_LINKS = [
+  { label: "Home", href: "/" },
+  { label: "Shop All", href: "/shop" },
+  { label: "Collections", href: "/collections" },
+  { label: "About Zavia Casa", href: "/about" },
+  { label: "Contact & Help", href: "/contact" },
+] as const;
+
 export function Header() {
   const router = useRouter();
+  const pathname = usePathname();
   const { cartCount, openDrawer } = useCart();
   const { isAuthenticated, openAuthModal } = useAuthModal();
   const [openDropdown, setOpenDropdown] = useState<"shop" | "collections" | null>(
@@ -81,22 +91,12 @@ export function Header() {
   }
 
   return (
-    <header
-      ref={headerRef}
-      className="sticky top-0 z-40 w-full bg-ivory/95 backdrop-blur-sm"
-    >
+    <>
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-40 w-full bg-ivory/95 backdrop-blur-sm"
+      >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 h-16 lg:h-[72px] flex items-center justify-between gap-4">
-        {/* Mobile Hamburger */}
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className="lg:hidden p-1.5 -ml-1.5 text-foreground hover:text-chocolate transition-colors"
-          aria-label="Open navigation menu"
-          aria-expanded={mobileMenuOpen}
-        >
-          <Menu className="h-5 w-5" strokeWidth={1.6} />
-        </button>
-
         {/* Brand Logo */}
         <BrandLogo priority />
 
@@ -262,6 +262,17 @@ export function Header() {
               {cartCount}
             </span>
           </button>
+
+          {/* Mobile Hamburger */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="lg:hidden p-1.5 -mr-1.5 text-foreground hover:text-chocolate transition-colors"
+            aria-label="Open navigation menu"
+            aria-expanded={mobileMenuOpen}
+          >
+            <Menu className="h-5 w-5" strokeWidth={1.6} />
+          </button>
         </div>
       </div>
 
@@ -295,123 +306,150 @@ export function Header() {
             >
               <X className="h-4 w-4" />
             </button>
-          </form>
-        </div>
-      )}
+            </form>
+          </div>
+        )}
+      </header>
 
       {/* Mobile Slide-Over Drawer */}
       {mobileMenu.rendered && (
-        <div className="fixed inset-0 z-50 lg:hidden flex" data-state={mobileMenu.state}>
+        <div className="fixed inset-0 z-50 lg:hidden flex justify-end" data-state={mobileMenu.state}>
           <div
             data-state={mobileMenu.state}
-            className="zc-overlay fixed inset-0 bg-espresso/40 backdrop-blur-[1px]"
+            className="zc-overlay fixed inset-0 bg-espresso/45 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div
+          <aside
             role="dialog"
             aria-modal="true"
             aria-label="Mobile navigation"
             data-state={mobileMenu.state}
-            className="zc-drawer-left relative z-10 w-[84%] max-w-xs h-full bg-cream-light shadow-2xl flex flex-col overflow-y-auto"
+            className="zc-drawer-right relative z-10 w-[85%] max-w-[340px] h-full bg-cream-light shadow-2xl flex flex-col overflow-hidden"
           >
-            <div className="px-5 h-16 border-b border-border flex items-center justify-between">
-              <BrandLogo size="sm" />
+            {/* Drawer Header */}
+            <div className="px-5 h-16 shrink-0 bg-ivory/80 flex items-center justify-between">
+              <div onClick={() => setMobileMenuOpen(false)}>
+                <BrandLogo size="sm" />
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="p-1.5 text-foreground hover:text-chocolate"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-beige/70 hover:text-chocolate transition-colors -mr-1.5"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5" strokeWidth={1.6} />
               </button>
             </div>
+            <div className="h-px bg-sand/80 shrink-0" />
 
-            <div className="zc-stagger p-5 space-y-6 flex-1">
-              <div className="zc-stagger space-y-2">
-                <Link
-                  href="/"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block py-1.5 text-base font-serif text-foreground hover:text-chocolate"
-                >
-                  Home
-                </Link>
-                <Link
-                  href="/shop"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block py-1.5 text-base font-serif text-foreground hover:text-chocolate"
-                >
-                  Shop All
-                </Link>
-                <Link
-                  href="/collections"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block py-1.5 text-base font-serif text-foreground hover:text-chocolate"
-                >
-                  Collections
-                </Link>
-                <Link
-                  href="/about"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block py-1.5 text-base font-serif text-foreground hover:text-chocolate"
-                >
-                  About Zavia Casa
-                </Link>
-                <Link
-                  href="/contact"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block py-1.5 text-base font-serif text-foreground hover:text-chocolate"
-                >
-                  Contact &amp; Help
-                </Link>
-              </div>
+            {/* Scrollable Navigation Body */}
+            <div className="zc-stagger flex-1 overflow-y-auto px-5 py-5 space-y-5">
+              <nav aria-label="Mobile primary navigation" className="zc-stagger space-y-1">
+                {MOBILE_NAV_LINKS.map((item) => {
+                  const isActive =
+                    item.href === "/"
+                      ? pathname === "/"
+                      : pathname.startsWith(item.href);
 
-              <div className="border-t border-border pt-4">
-                <p className="text-[11px] uppercase tracking-[0.16em] text-muted mb-2.5">
-                  Categories
-                </p>
-                <ul className="space-y-2">
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={cn(
+                        "group flex items-center justify-between px-3 py-2.5 -mx-3 rounded-[6px] font-serif text-[19px] leading-snug transition-colors",
+                        isActive
+                          ? "bg-ivory text-chocolate font-medium"
+                          : "text-foreground hover:bg-ivory/70 hover:text-chocolate"
+                      )}
+                    >
+                      <span>{item.label}</span>
+                      <ChevronRight
+                        className={cn(
+                          "h-4 w-4 transition-transform group-hover:translate-x-0.5",
+                          isActive
+                            ? "text-chocolate"
+                            : "text-muted/60 group-hover:text-chocolate"
+                        )}
+                      />
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <div className="h-px bg-sand/80" />
+
+              <div>
+                <div className="flex items-center justify-between mb-2.5">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
+                    Shop by Category
+                  </p>
+                  <Link
+                    href="/shop"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="text-[11.5px] font-medium text-chocolate hover:text-espresso transition-colors"
+                  >
+                    View All
+                  </Link>
+                </div>
+                <ul className="space-y-0.5">
                   {STOREFRONT_CATEGORIES.map((cat) => (
                     <li key={cat.id}>
                       <Link
                         href={`/shop?category=${cat.slug}`}
                         onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center justify-between py-1 text-sm text-foreground/85 hover:text-chocolate"
+                        className="group flex items-center justify-between px-3 py-2 -mx-3 rounded-[6px] text-[14px] text-foreground/85 hover:bg-ivory/70 hover:text-chocolate transition-colors"
                       >
                         <span>{cat.name}</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-muted" />
+                        <ArrowRight className="h-3.5 w-3.5 text-muted/70 group-hover:text-chocolate group-hover:translate-x-0.5 transition-all" />
                       </Link>
                     </li>
                   ))}
                 </ul>
               </div>
-
-              <div className="pt-4 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    openAuthModal("login");
-                  }}
-                  className="flex-1 text-center py-2.5 rounded-[5px] bg-chocolate text-cream-light text-xs font-medium hover:bg-espresso transition-colors"
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    openAuthModal("register");
-                  }}
-                  className="flex-1 text-center py-2.5 rounded-[5px] bg-ivory text-foreground text-xs font-medium hover:bg-beige transition-colors"
-                >
-                  Register
-                </button>
-              </div>
             </div>
-          </div>
+
+            {/* Pinned Account Footer */}
+            <div className="h-px bg-sand/80 shrink-0" />
+            <div className="shrink-0 bg-ivory/70 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {isAuthenticated ? (
+                <Link
+                  href="/account"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex w-full items-center justify-center gap-2 py-2.5 rounded-[5px] bg-chocolate text-cream-light text-[13px] font-medium hover:bg-espresso transition-colors"
+                >
+                  <User className="h-4 w-4" strokeWidth={1.6} />
+                  <span>My Account</span>
+                </Link>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openAuthModal("login");
+                    }}
+                    className="text-center py-2.5 rounded-[5px] bg-chocolate text-cream-light text-[13px] font-medium hover:bg-espresso transition-colors"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openAuthModal("register");
+                    }}
+                    className="text-center py-2.5 rounded-[5px] bg-cream-light text-foreground text-[13px] font-medium hover:bg-beige transition-colors"
+                  >
+                    Register
+                  </button>
+                </div>
+              )}
+            </div>
+          </aside>
         </div>
       )}
-    </header>
+    </>
   );
 }
