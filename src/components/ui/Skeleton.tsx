@@ -33,10 +33,13 @@ export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   );
 }
 
-/** Placeholder matching CategorySection's tiles. */
+/** Placeholder matching CategorySection's heading and tiles. */
 export function CategorySectionSkeleton() {
   return (
-    <div className="mx-auto max-w-[1320px] px-3 sm:px-6 lg:px-8 pt-5 sm:pt-7">
+    <div className="mx-auto max-w-[1320px] px-3 sm:px-6 lg:px-8 pt-6 sm:pt-8">
+      <div className="mb-3.5 sm:mb-4">
+        <Skeleton className="h-7 sm:h-8 w-44 sm:w-52" />
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="flex flex-col overflow-hidden rounded-[8px]">

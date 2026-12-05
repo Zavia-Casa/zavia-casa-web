@@ -19,9 +19,18 @@ export async function CategorySection() {
 
   return (
     <section
-      aria-label="Shop by category"
-      className="mx-auto max-w-[1320px] px-3 sm:px-6 lg:px-8 pt-5 sm:pt-7"
+      aria-labelledby="category-section-heading"
+      className="mx-auto max-w-[1320px] px-3 sm:px-6 lg:px-8 pt-6 sm:pt-8"
     >
+      <div className="mb-3.5 sm:mb-4 text-left">
+        <h2
+          id="category-section-heading"
+          className="font-serif text-[22px] sm:text-[26px] leading-[1.15] font-normal tracking-[-0.01em] text-foreground"
+        >
+          Shop by Category
+        </h2>
+      </div>
+
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         {items.map((category) => (
           <Link
