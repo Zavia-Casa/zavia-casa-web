@@ -1,26 +1,26 @@
-import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { requireServerVar } from "@/lib/env";
-import { AuthenticationError, toSafeErrorPayload } from "@/lib/errors";
-
-function verifyCronBearer(authHeader: string | null): boolean {
-  const secret = requireServerVar("CRON_SECRET");
-  const expected = `Bearer ${secret}`;
-  if (!authHeader || authHeader.length !== expected.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(
-    Buffer.from(expected, "utf8"),
-    Buffer.from(authHeader, "utf8")
-  );
-}
+import { authenticateCronRequest } from "@/lib/cron/auth";
+import { toSafeErrorPayload } from "@/lib/errors";
 
 async function handleCleanup(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("authorization");
-    if (!verifyCronBearer(authHeader)) {
-      throw new AuthenticationError("Unauthorized cron invocation.");
+    const auth = authenticateCronRequest(
+      request.headers.get("authorization"),
+      process.env.CRON_SECRET
+    );
+
+    if (!auth.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: auth.code,
+            message: auth.message,
+          },
+        },
+        { status: auth.status }
+      );
     }
 
     const admin = createAdminClient();

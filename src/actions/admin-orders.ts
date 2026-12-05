@@ -95,75 +95,126 @@ export async function updateOrderStatusAction(input: {
     const parsed = parseWithSchema(updateOrderStatusSchema, input);
     const admin = createAdminClient();
 
-    const { data: order } = await admin
-      .from("orders")
-      .select(
-        "id, order_number, customer_name, customer_email, total_paise, order_status, courier_name, tracking_id, tracking_url"
-      )
-      .eq("id", parsed.orderId)
-      .maybeSingle();
+    let orderNumber: string;
+    let customerName: string;
+    let customerEmail: string;
+    let totalPaise: number;
+    let nextCourier: string | null = null;
+    let nextTrackingId: string | null = null;
+    let nextTrackingUrl: string | null = null;
 
-    if (!order) {
-      throw new NotFoundError("Order not found.");
-    }
-
-    const fromStatus = order.order_status as AdminOrderStatus;
-    if (!isValidOrderStatusTransition(fromStatus, parsed.toStatus)) {
-      throw new ValidationError(
-        `Invalid status transition from "${fromStatus}" to "${parsed.toStatus}".`
+    if (parsed.toStatus === "cancelled") {
+      const { data: cancelRaw, error: cancelErr } = await admin.rpc(
+        "cancel_order_and_restore_inventory",
+        {
+          p_order_id: parsed.orderId,
+          p_changed_by: adminUser.id,
+          p_note: parsed.note?.trim() || null,
+        }
       );
+
+      if (cancelErr || !cancelRaw || typeof cancelRaw !== "object") {
+        if (cancelErr?.code === "P0002") {
+          throw new NotFoundError("Order not found.");
+        }
+        throw new ValidationError(
+          cancelErr?.message || "Unable to cancel order and restore inventory."
+        );
+      }
+
+      const cancelData = cancelRaw as {
+        order_number: string;
+        customer_name: string;
+        customer_email: string;
+        total_paise: number;
+        courier_name: string | null;
+        tracking_id: string | null;
+        tracking_url: string | null;
+      };
+
+      orderNumber = cancelData.order_number;
+      customerName = cancelData.customer_name;
+      customerEmail = cancelData.customer_email;
+      totalPaise = cancelData.total_paise;
+      nextCourier = cancelData.courier_name;
+      nextTrackingId = cancelData.tracking_id;
+      nextTrackingUrl = cancelData.tracking_url;
+    } else {
+      const { data: order } = await admin
+        .from("orders")
+        .select(
+          "id, order_number, customer_name, customer_email, total_paise, order_status, courier_name, tracking_id, tracking_url"
+        )
+        .eq("id", parsed.orderId)
+        .maybeSingle();
+
+      if (!order) {
+        throw new NotFoundError("Order not found.");
+      }
+
+      const fromStatus = order.order_status as AdminOrderStatus;
+      if (!isValidOrderStatusTransition(fromStatus, parsed.toStatus)) {
+        throw new ValidationError(
+          `Invalid status transition from "${fromStatus}" to "${parsed.toStatus}".`
+        );
+      }
+
+      nextCourier =
+        parsed.toStatus === "shipped"
+          ? (parsed.courierName ?? null)
+          : order.courier_name;
+      nextTrackingId =
+        parsed.toStatus === "shipped"
+          ? (parsed.trackingId ?? null)
+          : order.tracking_id;
+      nextTrackingUrl =
+        parsed.toStatus === "shipped"
+          ? (parsed.trackingUrl ?? null)
+          : order.tracking_url;
+
+      const { error: updateErr } = await admin
+        .from("orders")
+        .update({
+          order_status: parsed.toStatus,
+          courier_name: nextCourier,
+          tracking_id: nextTrackingId,
+          tracking_url: nextTrackingUrl,
+        })
+        .eq("id", order.id);
+
+      if (updateErr) {
+        throw new ValidationError("Unable to update order status.");
+      }
+
+      await admin.from("order_status_history").insert({
+        order_id: order.id,
+        from_status: fromStatus,
+        to_status: parsed.toStatus,
+        note:
+          parsed.note?.trim() ||
+          (parsed.toStatus === "shipped"
+            ? `Shipped via ${nextCourier} (${nextTrackingId})`
+            : `Status updated to ${parsed.toStatus}`),
+        changed_by: adminUser.id,
+      });
+
+      orderNumber = order.order_number;
+      customerName = order.customer_name;
+      customerEmail = order.customer_email;
+      totalPaise = order.total_paise;
     }
-
-    const nextCourier =
-      parsed.toStatus === "shipped"
-        ? (parsed.courierName ?? null)
-        : order.courier_name;
-    const nextTrackingId =
-      parsed.toStatus === "shipped"
-        ? (parsed.trackingId ?? null)
-        : order.tracking_id;
-    const nextTrackingUrl =
-      parsed.toStatus === "shipped"
-        ? (parsed.trackingUrl ?? null)
-        : order.tracking_url;
-
-    const { error: updateErr } = await admin
-      .from("orders")
-      .update({
-        order_status: parsed.toStatus,
-        courier_name: nextCourier,
-        tracking_id: nextTrackingId,
-        tracking_url: nextTrackingUrl,
-      })
-      .eq("id", order.id);
-
-    if (updateErr) {
-      throw new ValidationError("Unable to update order status.");
-    }
-
-    await admin.from("order_status_history").insert({
-      order_id: order.id,
-      from_status: fromStatus,
-      to_status: parsed.toStatus,
-      note:
-        parsed.note?.trim() ||
-        (parsed.toStatus === "shipped"
-          ? `Shipped via ${nextCourier} (${nextTrackingId})`
-          : `Status updated to ${parsed.toStatus}`),
-      changed_by: adminUser.id,
-    });
 
     // Enqueue deduplicated email ONLY after database commit succeeds
     let emailSent = 0;
     let emailFailed = 0;
     try {
       await enqueueOrderStatusEmail({
-        orderId: order.id,
-        recipientEmail: order.customer_email,
+        orderId: parsed.orderId,
+        recipientEmail: customerEmail,
         payload: {
-          orderNumber: order.order_number,
-          customerName: order.customer_name,
-          totalPaise: order.total_paise,
+          orderNumber,
+          customerName,
+          totalPaise,
           status: parsed.toStatus,
           courierName: nextCourier,
           trackingId: nextTrackingId,
@@ -182,7 +233,12 @@ export async function updateOrderStatusAction(input: {
 
     revalidatePath("/admin");
     revalidatePath("/admin/orders");
-    revalidatePath(`/admin/orders/${order.id}`);
+    revalidatePath(`/admin/orders/${parsed.orderId}`);
+    if (parsed.toStatus === "cancelled") {
+      revalidatePath("/admin/inventory");
+      revalidatePath("/admin/products");
+      revalidatePath("/shop");
+    }
 
     return actionSuccess({
       orderStatus: parsed.toStatus,
