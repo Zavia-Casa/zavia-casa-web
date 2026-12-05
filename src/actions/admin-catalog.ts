@@ -59,7 +59,10 @@ const variantSchema = z.object({
 
 const updateStockSchema = z.object({
   variantId: uuidSchema,
-  stockQuantity: nonNegativeIntSchema,
+  stockQuantity: nonNegativeIntSchema.max(
+    2_147_483_647,
+    "Stock quantity is too large."
+  ),
   isActive: z.boolean().optional(),
 });
 
@@ -281,7 +284,7 @@ export async function addProductVariantAction(
 
 export async function updateVariantStockAction(
   input: z.infer<typeof updateStockSchema>
-): Promise<ActionResult<void>> {
+): Promise<ActionResult<{ id: string; stockQuantity: number }>> {
   try {
     await requireAdminUser();
     const parsed = parseWithSchema(updateStockSchema, input);
@@ -294,18 +297,23 @@ export async function updateVariantStockAction(
       updatePayload.is_active = parsed.isActive;
     }
 
-    const { error } = await admin
+    const { data, error } = await admin
       .from("product_variants")
       .update(updatePayload)
-      .eq("id", parsed.variantId);
+      .eq("id", parsed.variantId)
+      .select("id, stock_quantity")
+      .maybeSingle();
 
     if (error) {
       throw new ValidationError("Unable to update variant inventory.");
     }
+    if (!data) {
+      throw new NotFoundError("Variant not found.");
+    }
 
     revalidatePath("/admin/inventory");
     revalidatePath("/admin/products");
-    return actionSuccess(undefined);
+    return actionSuccess({ id: data.id, stockQuantity: data.stock_quantity });
   } catch (error) {
     return actionError(error);
   }
@@ -513,283 +521,101 @@ export async function saveAdminProductAction(
       seenPairs.add(pairKey);
     }
 
-    // Check duplicate slug against other products
-    let slugQuery = admin
-      .from("products")
-      .select("id")
-      .eq("slug", parsed.slug);
-    if (parsed.id) {
-      slugQuery = slugQuery.neq("id", parsed.id);
-    }
-    const { data: existingSlug } = await slugQuery.maybeSingle();
-    if (existingSlug) {
-      throw new ValidationError("A product with this slug already exists.", {
-        slug: ["This slug is already in use. Please choose another."],
-      });
-    }
+    const pImages = parsed.images.map((img, idx) => ({
+      ...(img.id ? { id: img.id } : {}),
+      cloudinary_url: img.cloudinaryUrl,
+      alt_text: img.altText || parsed.name,
+      display_order: idx,
+    }));
 
-    // Check duplicate SKUs against other products' variants
-    const incomingSkus = parsed.variants.map((v) => v.sku.trim());
-    const { data: conflictingSkus } = await admin
-      .from("product_variants")
-      .select("id, product_id, sku")
-      .in("sku", incomingSkus);
+    const pVariants = parsed.variants.map((v) => ({
+      ...(v.id ? { id: v.id } : {}),
+      sku: v.sku.trim(),
+      size: v.size.trim(),
+      color: v.color.trim(),
+      stock_quantity: v.stockQuantity,
+      is_active: v.isActive,
+      images: v.images.map((img, idx) => ({
+        ...(img.id ? { id: img.id } : {}),
+        cloudinary_url: img.cloudinaryUrl,
+        alt_text: img.altText || `${parsed.name} - ${v.color} ${v.size}`,
+        display_order: idx,
+      })),
+    }));
 
-    if (conflictingSkus && conflictingSkus.length > 0) {
-      for (let i = 0; i < parsed.variants.length; i++) {
-        const v = parsed.variants[i];
-        const conflict = conflictingSkus.find(
-          (row) =>
-            row.sku.toLowerCase() === v.sku.trim().toLowerCase() &&
-            row.id !== v.id
-        );
-        if (conflict) {
-          throw new ValidationError(
-            `SKU "${v.sku}" is already assigned to another variant.`,
-            {
-              [`variants.${i}.sku`]: [`SKU "${v.sku}" is already in use.`],
-            }
-          );
-        }
+    const { data: saveRaw, error: saveErr } = await admin.rpc(
+      "save_admin_product",
+      {
+        p_product_id: parsed.id ?? null,
+        p_category_id: parsed.categoryId,
+        p_name: parsed.name,
+        p_slug: parsed.slug,
+        p_description: parsed.description,
+        p_price_paise: parsed.pricePaise,
+        p_compare_at_price_paise:
+          parsed.compareAtPricePaise && parsed.compareAtPricePaise > 0
+            ? parsed.compareAtPricePaise
+            : null,
+        p_is_active: parsed.isActive,
+        p_is_featured: parsed.isFeatured,
+        p_images: pImages,
+        p_variants: pVariants,
       }
-    }
-
-    let productId = parsed.id;
-    let previousSlug: string | null = null;
-
-    if (productId) {
-      const { data: existingProduct, error: fetchErr } = await admin
-        .from("products")
-        .select("id, slug")
-        .eq("id", productId)
-        .maybeSingle();
-
-      if (fetchErr || !existingProduct) {
-        throw new NotFoundError("Product not found.");
-      }
-      previousSlug = existingProduct.slug;
-
-      const { error: updateErr } = await admin
-        .from("products")
-        .update({
-          category_id: parsed.categoryId,
-          name: parsed.name,
-          slug: parsed.slug,
-          description: parsed.description,
-          price_paise: parsed.pricePaise,
-          compare_at_price_paise:
-            parsed.compareAtPricePaise && parsed.compareAtPricePaise > 0
-              ? parsed.compareAtPricePaise
-              : null,
-          is_active: parsed.isActive,
-          is_featured: parsed.isFeatured,
-        })
-        .eq("id", productId);
-
-      if (updateErr) {
-        throw new ValidationError("Unable to update product details.");
-      }
-    } else {
-      const { data: created, error: createErr } = await admin
-        .from("products")
-        .insert({
-          category_id: parsed.categoryId,
-          name: parsed.name,
-          slug: parsed.slug,
-          description: parsed.description,
-          price_paise: parsed.pricePaise,
-          compare_at_price_paise:
-            parsed.compareAtPricePaise && parsed.compareAtPricePaise > 0
-              ? parsed.compareAtPricePaise
-              : null,
-          is_active: parsed.isActive,
-          is_featured: parsed.isFeatured,
-        })
-        .select("id")
-        .single();
-
-      if (createErr || !created) {
-        throw new ValidationError(
-          "Unable to create product. Please verify slug and category."
-        );
-      }
-      productId = created.id;
-    }
-
-    // Sync general product_images (variant_id IS NULL)
-    const { data: existingImages } = await admin
-      .from("product_images")
-      .select("id")
-      .eq("product_id", productId)
-      .is("variant_id", null);
-
-    const keepImageIds = new Set(
-      parsed.images.map((img) => img.id).filter((id): id is string => Boolean(id))
     );
-    const toDeleteImageIds = (existingImages ?? [])
-      .map((img) => img.id)
-      .filter((id) => !keepImageIds.has(id));
 
-    if (toDeleteImageIds.length > 0) {
-      await admin.from("product_images").delete().in("id", toDeleteImageIds);
-    }
-
-    for (let idx = 0; idx < parsed.images.length; idx++) {
-      const img = parsed.images[idx];
-      if (img.id) {
-        await admin
-          .from("product_images")
-          .update({
-            cloudinary_url: img.cloudinaryUrl,
-            alt_text: img.altText || parsed.name,
-            display_order: idx,
-          })
-          .eq("id", img.id)
-          .eq("product_id", productId)
-          .is("variant_id", null);
-      } else {
-        await admin.from("product_images").insert({
-          product_id: productId,
-          variant_id: null,
-          cloudinary_url: img.cloudinaryUrl,
-          alt_text: img.altText || parsed.name,
-          display_order: idx,
-        });
+    if (saveErr || !saveRaw || typeof saveRaw !== "object") {
+      if (saveErr?.code === "P0002") {
+        throw new NotFoundError(saveErr.message || "Product not found.");
       }
-    }
-
-    // Sync product_variants
-    const { data: existingVariants } = await admin
-      .from("product_variants")
-      .select("id, sku")
-      .eq("product_id", productId);
-
-    const keepVariantIds = new Set(
-      parsed.variants.map((v) => v.id).filter((id): id is string => Boolean(id))
-    );
-    const toDeleteVariantIds = (existingVariants ?? [])
-      .map((v) => v.id)
-      .filter((id) => !keepVariantIds.has(id));
-
-    if (toDeleteVariantIds.length > 0) {
-      const { count: orderItemCount } = await admin
-        .from("order_items")
-        .select("id", { count: "exact", head: true })
-        .in("variant_id", toDeleteVariantIds);
-
-      if ((orderItemCount ?? 0) > 0) {
-        // Preserve historical order integrity by deactivating referenced variants instead of deleting
-        await admin
-          .from("product_variants")
-          .update({ is_active: false })
-          .in("id", toDeleteVariantIds);
-      } else {
-        await admin
-          .from("product_variants")
-          .delete()
-          .in("id", toDeleteVariantIds);
-      }
-    }
-
-    for (const v of parsed.variants) {
-      let savedVariantId = v.id;
-      if (v.id) {
-        const { error: varUpdateErr } = await admin
-          .from("product_variants")
-          .update({
-            sku: v.sku.trim(),
-            size: v.size.trim(),
-            color: v.color.trim(),
-            stock_quantity: v.stockQuantity,
-            is_active: v.isActive,
-          })
-          .eq("id", v.id)
-          .eq("product_id", productId);
-
-        if (varUpdateErr) {
-          throw new ValidationError(
-            `Unable to update variant "${v.sku}". Ensure SKU and size/color are unique.`
+      if (saveErr?.code === "23505") {
+        const msg = saveErr.message || "";
+        const skuMatch = msg.match(/^SKU "([^"]+)"/i);
+        if (skuMatch) {
+          const dupIdx = parsed.variants.findIndex(
+            (v) => v.sku.trim().toLowerCase() === skuMatch[1].toLowerCase()
           );
-        }
-      } else {
-        const { data: insertedVariant, error: varInsertErr } = await admin
-          .from("product_variants")
-          .insert({
-            product_id: productId,
-            sku: v.sku.trim(),
-            size: v.size.trim(),
-            color: v.color.trim(),
-            stock_quantity: v.stockQuantity,
-            is_active: v.isActive,
-          })
-          .select("id")
-          .single();
-
-        if (varInsertErr || !insertedVariant) {
-          throw new ValidationError(
-            `Unable to add variant "${v.sku}". Ensure SKU and size/color are unique.`
-          );
-        }
-        savedVariantId = insertedVariant.id;
-      }
-
-      if (savedVariantId) {
-        const { data: existingVarImages } = await admin
-          .from("product_images")
-          .select("id")
-          .eq("product_id", productId)
-          .eq("variant_id", savedVariantId);
-
-        const keepVarImgIds = new Set(
-          v.images.map((img) => img.id).filter((id): id is string => Boolean(id))
-        );
-        const toDeleteVarImgIds = (existingVarImages ?? [])
-          .map((img) => img.id)
-          .filter((id) => !keepVarImgIds.has(id));
-
-        if (toDeleteVarImgIds.length > 0) {
-          await admin
-            .from("product_images")
-            .delete()
-            .in("id", toDeleteVarImgIds);
-        }
-
-        for (let idx = 0; idx < v.images.length; idx++) {
-          const img = v.images[idx];
-          if (img.id) {
-            await admin
-              .from("product_images")
-              .update({
-                cloudinary_url: img.cloudinaryUrl,
-                alt_text: img.altText || `${parsed.name} - ${v.color} ${v.size}`,
-                display_order: idx,
-              })
-              .eq("id", img.id)
-              .eq("product_id", productId)
-              .eq("variant_id", savedVariantId);
-          } else {
-            await admin.from("product_images").insert({
-              product_id: productId,
-              variant_id: savedVariantId,
-              cloudinary_url: img.cloudinaryUrl,
-              alt_text: img.altText || `${parsed.name} - ${v.color} ${v.size}`,
-              display_order: idx,
-            });
+          if (dupIdx >= 0) {
+            throw new ValidationError(
+              `SKU "${parsed.variants[dupIdx].sku}" is already assigned to another variant.`,
+              {
+                [`variants.${dupIdx}.sku`]: [
+                  `SKU "${parsed.variants[dupIdx].sku}" is already in use.`,
+                ],
+              }
+            );
           }
+          throw new ValidationError(msg);
         }
+        if (msg.toLowerCase().includes("slug")) {
+          throw new ValidationError("A product with this slug already exists.", {
+            slug: ["This slug is already in use. Please choose another."],
+          });
+        }
+        throw new ValidationError(
+          "Duplicate SKU, slug, or size/color combination detected."
+        );
       }
+      throw new ValidationError(
+        saveErr?.message || "Unable to save product. Please verify all fields."
+      );
     }
+
+    const saved = saveRaw as {
+      id: string;
+      slug: string;
+      previous_slug?: string | null;
+    };
 
     revalidatePath("/admin/products");
     revalidatePath("/admin/inventory");
     revalidatePath("/shop");
     revalidatePath("/");
-    revalidatePath(`/products/${parsed.slug}`);
-    if (previousSlug && previousSlug !== parsed.slug) {
-      revalidatePath(`/products/${previousSlug}`);
+    revalidatePath(`/products/${saved.slug}`);
+    if (saved.previous_slug && saved.previous_slug !== saved.slug) {
+      revalidatePath(`/products/${saved.previous_slug}`);
     }
 
-    return actionSuccess({ id: productId, slug: parsed.slug });
+    return actionSuccess({ id: saved.id, slug: saved.slug });
   } catch (error) {
     return actionError(error);
   }
