@@ -25,6 +25,7 @@ export interface CatalogCollection {
 
 export interface CatalogProductImage {
   id: string;
+  variant_id?: string | null;
   cloudinary_url: string;
   alt_text: string;
   display_order: number;
@@ -37,6 +38,7 @@ export interface CatalogProductVariant {
   color: string;
   stock_quantity: number;
   is_active: boolean;
+  images?: CatalogProductImage[];
 }
 
 export interface CatalogProduct {
@@ -279,7 +281,9 @@ export async function queryActiveProducts(
   const [{ data: images }, { data: variants }] = await Promise.all([
     supabase
       .from("product_images")
-      .select("id, product_id, cloudinary_url, alt_text, display_order")
+      .select(
+        "id, product_id, variant_id, cloudinary_url, alt_text, display_order"
+      )
       .in("product_id", productIds)
       .order("display_order", { ascending: true }),
     supabase
@@ -290,15 +294,24 @@ export async function queryActiveProducts(
   ]);
 
   const imagesByProduct = new Map<string, CatalogProductImage[]>();
+  const imagesByVariant = new Map<string, CatalogProductImage[]>();
   for (const img of images ?? []) {
-    const list = imagesByProduct.get(img.product_id) ?? [];
-    list.push({
+    const entry: CatalogProductImage = {
       id: img.id,
+      variant_id: img.variant_id,
       cloudinary_url: img.cloudinary_url,
       alt_text: img.alt_text,
       display_order: img.display_order,
-    });
-    imagesByProduct.set(img.product_id, list);
+    };
+    if (img.variant_id) {
+      const vList = imagesByVariant.get(img.variant_id) ?? [];
+      vList.push(entry);
+      imagesByVariant.set(img.variant_id, vList);
+    } else {
+      const pList = imagesByProduct.get(img.product_id) ?? [];
+      pList.push(entry);
+      imagesByProduct.set(img.product_id, pList);
+    }
   }
 
   const variantsByProduct = new Map<string, CatalogProductVariant[]>();
@@ -311,6 +324,7 @@ export async function queryActiveProducts(
       color: v.color,
       stock_quantity: v.stock_quantity,
       is_active: v.is_active,
+      images: imagesByVariant.get(v.id) ?? [],
     });
     variantsByProduct.set(v.product_id, list);
   }
@@ -354,7 +368,7 @@ export async function getActiveProductBySlug(
   const [{ data: images }, { data: variants }] = await Promise.all([
     supabase
       .from("product_images")
-      .select("id, cloudinary_url, alt_text, display_order")
+      .select("id, variant_id, cloudinary_url, alt_text, display_order")
       .eq("product_id", product.id)
       .order("display_order", { ascending: true }),
     supabase
@@ -365,9 +379,16 @@ export async function getActiveProductBySlug(
       .order("size", { ascending: true }),
   ]);
 
+  const allImages = images ?? [];
+  const generalImages = allImages.filter((img) => img.variant_id === null);
+  const enrichedVariants: CatalogProductVariant[] = (variants ?? []).map((v) => ({
+    ...v,
+    images: allImages.filter((img) => img.variant_id === v.id),
+  }));
+
   return {
     ...product,
-    images: images ?? [],
-    variants: variants ?? [],
+    images: generalImages,
+    variants: enrichedVariants,
   };
 }

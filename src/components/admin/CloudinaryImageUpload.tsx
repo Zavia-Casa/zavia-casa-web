@@ -68,12 +68,12 @@ export function CloudinaryImageUpload({
       );
 
       if (!uploadRes.ok) {
-        throw new Error("Cloudinary upload failed.");
+        throw new Error("Image upload failed.");
       }
 
       const uploaded = (await uploadRes.json()) as { secure_url?: string };
       if (!uploaded.secure_url) {
-        throw new Error("Missing secure URL from Cloudinary.");
+        throw new Error("Missing image URL from upload.");
       }
 
       onUploaded(uploaded.secure_url);
@@ -89,7 +89,7 @@ export function CloudinaryImageUpload({
     <div className="space-y-1.5">
       <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border border-border-strong bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:border-chocolate">
         <Upload className="h-3.5 w-3.5" />
-        <span>{uploading ? "Uploading..." : "Upload Image (Cloudinary)"}</span>
+        <span>{uploading ? "Uploading..." : "Upload Image"}</span>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
