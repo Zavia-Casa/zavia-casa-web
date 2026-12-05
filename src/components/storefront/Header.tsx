@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { Suspense, useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -31,9 +31,51 @@ const MOBILE_NAV_LINKS = [
   { label: "Contact & Help", href: "/contact" },
 ] as const;
 
+function MobilePrimaryNav({
+  onNavigate,
+}: {
+  onNavigate: () => void;
+}) {
+  const pathname = usePathname();
+
+  return (
+    <nav aria-label="Mobile primary navigation" className="zc-stagger space-y-1">
+      {MOBILE_NAV_LINKS.map((item) => {
+        const isActive =
+          item.href === "/"
+            ? pathname === "/"
+            : pathname.startsWith(item.href);
+
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            className={cn(
+              "group flex items-center justify-between px-3 py-2.5 -mx-3 rounded-[6px] font-serif text-[19px] leading-snug transition-colors",
+              isActive
+                ? "bg-ivory text-chocolate font-medium"
+                : "text-foreground hover:bg-ivory/70 hover:text-chocolate"
+            )}
+          >
+            <span>{item.label}</span>
+            <ChevronRight
+              className={cn(
+                "h-4 w-4 transition-transform group-hover:translate-x-0.5",
+                isActive
+                  ? "text-chocolate"
+                  : "text-muted/60 group-hover:text-chocolate"
+              )}
+            />
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function Header() {
   const router = useRouter();
-  const pathname = usePathname();
   const { cartCount, openDrawer } = useCart();
   const { isAuthenticated, openAuthModal } = useAuthModal();
   const [openDropdown, setOpenDropdown] = useState<"shop" | "collections" | null>(
@@ -316,7 +358,7 @@ export function Header() {
         <div className="fixed inset-0 z-50 lg:hidden flex justify-end" data-state={mobileMenu.state}>
           <div
             data-state={mobileMenu.state}
-            className="zc-overlay fixed inset-0 bg-espresso/45 backdrop-blur-[2px]"
+            className="zc-overlay fixed inset-0 bg-espresso/50 backdrop-blur-[3px]"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
@@ -345,38 +387,9 @@ export function Header() {
 
             {/* Scrollable Navigation Body */}
             <div className="zc-stagger flex-1 overflow-y-auto px-5 py-5 space-y-5">
-              <nav aria-label="Mobile primary navigation" className="zc-stagger space-y-1">
-                {MOBILE_NAV_LINKS.map((item) => {
-                  const isActive =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname.startsWith(item.href);
-
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={cn(
-                        "group flex items-center justify-between px-3 py-2.5 -mx-3 rounded-[6px] font-serif text-[19px] leading-snug transition-colors",
-                        isActive
-                          ? "bg-ivory text-chocolate font-medium"
-                          : "text-foreground hover:bg-ivory/70 hover:text-chocolate"
-                      )}
-                    >
-                      <span>{item.label}</span>
-                      <ChevronRight
-                        className={cn(
-                          "h-4 w-4 transition-transform group-hover:translate-x-0.5",
-                          isActive
-                            ? "text-chocolate"
-                            : "text-muted/60 group-hover:text-chocolate"
-                        )}
-                      />
-                    </Link>
-                  );
-                })}
-              </nav>
+              <Suspense fallback={null}>
+                <MobilePrimaryNav onNavigate={() => setMobileMenuOpen(false)} />
+              </Suspense>
 
               <div className="h-px bg-sand/80" />
 
