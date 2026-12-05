@@ -16,18 +16,6 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const router = useRouter();
   const { addItem, openDrawer } = useCart();
 
-  const images =
-    product.images.length > 0
-      ? product.images
-      : [
-          {
-            id: "fallback",
-            cloudinary_url: "/images/banner-new-arrivals.jpg",
-            alt_text: product.name,
-            display_order: 0,
-          },
-        ];
-
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   const colors = useMemo(
@@ -60,6 +48,23 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       ) ?? null,
     [product.variants, selectedColor, selectedSize]
   );
+
+  const images = useMemo(() => {
+    const variantImgs = selectedVariant?.images ?? [];
+    if (variantImgs.length > 0) return variantImgs;
+    if (product.images.length > 0) return product.images;
+    return [
+      {
+        id: "fallback",
+        cloudinary_url: "/images/banner-new-arrivals.jpg",
+        alt_text: product.name,
+        display_order: 0,
+      },
+    ];
+  }, [selectedVariant, product.images, product.name]);
+
+  const safeActiveImageIndex =
+    activeImageIndex < images.length ? activeImageIndex : 0;
 
   const isAvailable =
     selectedVariant !== null &&
@@ -96,7 +101,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     }
   }
 
-  const activeImage = images[activeImageIndex] ?? images[0];
+  const activeImage = images[safeActiveImageIndex] ?? images[0];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
@@ -127,7 +132,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                 onClick={() => setActiveImageIndex(idx)}
                 className={cn(
                   "relative aspect-square overflow-hidden rounded-[6px] border bg-ivory",
-                  idx === activeImageIndex
+                  idx === safeActiveImageIndex
                     ? "border-chocolate ring-1 ring-chocolate"
                     : "border-border hover:border-border-strong"
                 )}
@@ -188,6 +193,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                     disabled={!hasStockForColor}
                     onClick={() => {
                       setSelectedColor(color);
+                      setActiveImageIndex(0);
                       setQuantity(1);
                     }}
                     className={cn(
@@ -229,6 +235,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                     disabled={!variantInStock}
                     onClick={() => {
                       setSelectedSize(size);
+                      setActiveImageIndex(0);
                       setQuantity(1);
                     }}
                     className={cn(

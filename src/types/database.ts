@@ -214,6 +214,7 @@ export interface Database {
         Row: {
           id: string;
           product_id: string;
+          variant_id: string | null;
           cloudinary_url: string;
           alt_text: string;
           display_order: number;
@@ -222,6 +223,7 @@ export interface Database {
         Insert: {
           id?: string;
           product_id: string;
+          variant_id?: string | null;
           cloudinary_url: string;
           alt_text?: string;
           display_order?: number;
@@ -230,6 +232,7 @@ export interface Database {
         Update: {
           id?: string;
           product_id?: string;
+          variant_id?: string | null;
           cloudinary_url?: string;
           alt_text?: string;
           display_order?: number;
@@ -701,6 +704,30 @@ export interface Database {
       };
       release_expired_reservations: {
         Args: Record<string, never>;
+        Returns: Json;
+      };
+      cancel_order_and_restore_inventory: {
+        Args: {
+          p_order_id: string;
+          p_changed_by?: string | null;
+          p_note?: string | null;
+        };
+        Returns: Json;
+      };
+      save_admin_product: {
+        Args: {
+          p_product_id: string | null;
+          p_category_id: string | null;
+          p_name: string;
+          p_slug: string;
+          p_description: string;
+          p_price_paise: number;
+          p_compare_at_price_paise: number | null;
+          p_is_active: boolean;
+          p_is_featured: boolean;
+          p_images: Json;
+          p_variants: Json;
+        };
         Returns: Json;
       };
     };
