@@ -214,6 +214,7 @@ export interface Database {
         Row: {
           id: string;
           product_id: string;
+          variant_id: string | null;
           cloudinary_url: string;
           alt_text: string;
           display_order: number;
@@ -222,6 +223,7 @@ export interface Database {
         Insert: {
           id?: string;
           product_id: string;
+          variant_id?: string | null;
           cloudinary_url: string;
           alt_text?: string;
           display_order?: number;
@@ -230,6 +232,7 @@ export interface Database {
         Update: {
           id?: string;
           product_id?: string;
+          variant_id?: string | null;
           cloudinary_url?: string;
           alt_text?: string;
           display_order?: number;
