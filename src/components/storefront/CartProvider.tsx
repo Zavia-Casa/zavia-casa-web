@@ -27,7 +27,7 @@ interface GuestCartEntry {
 interface CartContextValue {
   items: CartLineItem[];
   subtotalPaise: number;
-  shippingConfig: ShippingConfig;
+  shippingConfig: ShippingConfig | null;
   cartCount: number;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -40,11 +40,6 @@ interface CartContextValue {
   refreshCart: () => Promise<void>;
   clearCartAfterOrder: () => void;
 }
-
-const DEFAULT_SHIPPING: ShippingConfig = {
-  freeShippingThresholdPaise: 99900,
-  standardShippingPaise: 9900,
-};
 
 const CartContext = createContext<CartContextValue | null>(null);
 
@@ -86,7 +81,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLineItem[]>([]);
   const [subtotalPaise, setSubtotalPaise] = useState(0);
   const [shippingConfig, setShippingConfig] =
-    useState<ShippingConfig>(DEFAULT_SHIPPING);
+    useState<ShippingConfig | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);

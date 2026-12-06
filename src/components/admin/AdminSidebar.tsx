@@ -1,78 +1,150 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { prefetchAdminRoute } from "@/lib/admin/queries";
 import {
   LayoutDashboard,
   Package,
   ShoppingBag,
   FolderTree,
-  Boxes,
+  Ruler,
+  Palette,
+  Image as ImageIcon,
   Users,
   Mail,
   Settings,
   Menu,
   X,
   ArrowLeft,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const ADMIN_NAV = [
-  { label: "Overview", href: "/admin", icon: LayoutDashboard, exact: true },
-  { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
-  { label: "Products", href: "/admin/products", icon: Package },
-  { label: "Categories", href: "/admin/categories", icon: FolderTree },
-  { label: "Inventory", href: "/admin/inventory", icon: Boxes },
-  { label: "Customers", href: "/admin/customers", icon: Users },
-  { label: "Newsletter", href: "/admin/newsletter", icon: Mail },
-  { label: "Settings", href: "/admin/settings", icon: Settings },
+interface AdminNavItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  exact?: boolean;
+}
+
+interface AdminNavSection {
+  heading: string;
+  items: AdminNavItem[];
+}
+
+const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
+  {
+    heading: "Main",
+    items: [
+      { label: "Overview", href: "/admin", icon: LayoutDashboard, exact: true },
+      { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
+    ],
+  },
+  {
+    heading: "Catalog",
+    items: [
+      { label: "Products", href: "/admin/products", icon: Package },
+      { label: "Categories", href: "/admin/categories", icon: FolderTree },
+      { label: "Sizes", href: "/admin/sizes", icon: Ruler },
+      { label: "Colors", href: "/admin/colors", icon: Palette },
+    ],
+  },
+  {
+    heading: "Storefront",
+    items: [{ label: "Banners", href: "/admin/banners", icon: ImageIcon }],
+  },
+  {
+    heading: "Audience",
+    items: [
+      { label: "Customers", href: "/admin/customers", icon: Users },
+      { label: "Newsletter", href: "/admin/newsletter", icon: Mail },
+    ],
+  },
+  {
+    heading: "System",
+    items: [{ label: "Settings", href: "/admin/settings", icon: Settings }],
+  },
 ];
 
 export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
   const pathname = usePathname();
+  const queryClient = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div>
-        <div className="px-2 pb-4 border-b border-border">
-          <p className="font-serif text-lg tracking-wider uppercase text-foreground">
-            ZAVIA CASA
-          </p>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
-            Admin Console
-          </p>
-        </div>
-
-        <nav aria-label="Admin navigation" className="mt-4 space-y-1">
-          {ADMIN_NAV.map((item) => {
-            const Icon = item.icon;
-            const isActive = item.exact
-              ? pathname === item.href
-              : pathname.startsWith(item.href);
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-[5px] px-3 py-2 text-xs font-medium transition-colors",
-                  isActive
-                    ? "bg-chocolate text-cream-light"
-                    : "text-foreground/85 hover:bg-ivory hover:text-chocolate"
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+    <div className="flex h-full flex-col">
+      {/* Centered Brand Logo — matches AdminHeader h-20 height */}
+      <div className="h-20 shrink-0 px-4 flex flex-col items-center justify-center border-b border-border text-center">
+        <Link
+          href="/admin"
+          onClick={() => setMobileOpen(false)}
+          aria-label="ZAVIA CASA Admin Home"
+          className="inline-flex items-center justify-center focus:outline-none"
+        >
+          <Image
+            src="/logo/logo.png"
+            alt="ZAVIA CASA"
+            width={1315}
+            height={1197}
+            priority
+            sizes="120px"
+            className="h-11 w-auto object-contain"
+          />
+        </Link>
+        <p className="mt-1 text-[9.5px] font-medium uppercase tracking-[0.2em] text-muted leading-none">
+          Admin Console
+        </p>
       </div>
 
-      <div className="border-t border-border pt-4 space-y-2 px-2">
+      {/* Grouped Navigation with Sub-Headings */}
+      <nav
+        aria-label="Admin navigation"
+        className="flex-1 overflow-y-auto px-4 py-4 space-y-5"
+      >
+        {ADMIN_NAV_SECTIONS.map((section) => (
+          <div key={section.heading}>
+            <p className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/85">
+              {section.heading}
+            </p>
+            <div className="space-y-1">
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = item.exact
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href);
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    prefetch={true}
+                    onMouseEnter={() =>
+                      prefetchAdminRoute(queryClient, item.href)
+                    }
+                    onFocus={() => prefetchAdminRoute(queryClient, item.href)}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-[5px] px-3 py-2 text-xs font-medium transition-colors",
+                      isActive
+                        ? "bg-chocolate text-cream-light"
+                        : "text-foreground/85 hover:bg-ivory hover:text-chocolate"
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="shrink-0 border-t border-border p-4 space-y-2">
         <p className="text-[11px] text-muted truncate" title={adminEmail}>
           {adminEmail}
         </p>
@@ -90,10 +162,18 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
   return (
     <>
       {/* Mobile Top Bar */}
-      <div className="lg:hidden print:hidden sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-cream-light px-4">
-        <span className="font-serif text-base uppercase tracking-wider text-foreground">
-          ZAVIA CASA Admin
-        </span>
+      <div className="lg:hidden print:hidden sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-cream-light px-4">
+        <Link href="/admin" className="inline-flex items-center gap-2">
+          <Image
+            src="/logo/logo.png"
+            alt="ZAVIA CASA"
+            width={1315}
+            height={1197}
+            priority
+            sizes="100px"
+            className="h-9 w-auto object-contain"
+          />
+        </Link>
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
@@ -111,7 +191,7 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
             className="fixed inset-0 bg-espresso/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-64 h-full bg-cream-light border-r border-border">
+          <aside className="relative z-10 w-64 h-full bg-cream-light border-r border-border overflow-y-auto">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}

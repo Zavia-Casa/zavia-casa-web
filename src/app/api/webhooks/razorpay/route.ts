@@ -1,6 +1,10 @@
 import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
+import {
+  finalizeOrderPayment,
+  markOrderPaymentFailed,
+} from "@/lib/orders/operations";
 import { verifyRazorpayWebhookSignature } from "@/lib/razorpay";
 import {
   AuthenticationError,
@@ -82,18 +86,18 @@ export async function POST(request: NextRequest) {
           paymentEntity.currency === "INR" &&
           paymentEntity.amount === paymentRow.amount_paise
         ) {
-          await admin.rpc("finalize_order_payment", {
-            p_order_id: paymentRow.order_id,
-            p_provider_order_id: providerOrderId,
-            p_provider_payment_id: providerPaymentId,
-            p_amount_paise: paymentEntity.amount,
-            p_currency: paymentEntity.currency,
+          await finalizeOrderPayment(admin, {
+            orderId: paymentRow.order_id,
+            providerOrderId,
+            providerPaymentId,
+            amountPaise: paymentEntity.amount,
+            currency: paymentEntity.currency,
           });
         } else if (eventType === "payment.failed") {
-          await admin.rpc("mark_order_payment_failed", {
-            p_order_id: paymentRow.order_id,
-            p_provider_order_id: providerOrderId,
-            p_reason: "Razorpay webhook reported payment.failed",
+          await markOrderPaymentFailed(admin, {
+            orderId: paymentRow.order_id,
+            providerOrderId,
+            reason: "Razorpay webhook reported payment.failed",
           });
         }
       }

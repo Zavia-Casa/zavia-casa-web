@@ -5,7 +5,11 @@ import { createSignedCloudinaryUpload } from "@/lib/cloudinary";
 import { toSafeErrorPayload } from "@/lib/errors";
 
 const signRequestSchema = z.object({
-  folder: z.enum(["zavia-casa/products", "zavia-casa/categories"]),
+  folder: z.enum([
+    "zavia-casa/products",
+    "zavia-casa/categories",
+    "zavia-casa/banners",
+  ]),
   mimeType: z.string().min(1),
   fileSizeBytes: z.number().int().positive(),
 });

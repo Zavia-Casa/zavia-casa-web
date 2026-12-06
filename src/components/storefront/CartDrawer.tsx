@@ -22,10 +22,9 @@ export function CartDrawer() {
 
   if (!rendered) return null;
 
-  const remainingForFreeShipping = Math.max(
-    0,
-    shippingConfig.freeShippingThresholdPaise - subtotalPaise
-  );
+  const remainingForFreeShipping = shippingConfig
+    ? Math.max(0, shippingConfig.freeShippingThresholdPaise - subtotalPaise)
+    : null;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" data-state={state}>
@@ -58,7 +57,7 @@ export function CartDrawer() {
         </div>
 
         {/* Free Shipping Notice */}
-        {items.length > 0 && (
+        {items.length > 0 && remainingForFreeShipping !== null && (
           <div className="px-5 py-2.5 bg-ivory border-b border-border text-xs text-foreground/85 text-center">
             {remainingForFreeShipping === 0 ? (
               <span>You have unlocked complimentary standard shipping.</span>
@@ -102,13 +101,19 @@ export function CartDrawer() {
                   onClick={closeDrawer}
                   className="relative h-24 w-20 shrink-0 overflow-hidden rounded-[6px] border border-border bg-ivory"
                 >
-                  <Image
-                    src={item.imageUrl || "/images/banner-new-arrivals.jpg"}
-                    alt={item.productName}
-                    fill
-                    sizes="80px"
-                    className="object-cover object-top"
-                  />
+                  {item.imageUrl ? (
+                    <Image
+                      src={item.imageUrl}
+                      alt={item.productName}
+                      fill
+                      sizes="80px"
+                      className="object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-[10px] text-muted">
+                      No image
+                    </div>
+                  )}
                 </Link>
 
                 <div className="flex-1 min-w-0 flex flex-col justify-between">

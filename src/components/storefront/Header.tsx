@@ -16,10 +16,7 @@ import {
 import { BrandLogo } from "@/components/storefront/BrandLogo";
 import { useCart } from "@/components/storefront/CartProvider";
 import { useAuthModal } from "@/components/storefront/AuthModalProvider";
-import {
-  STOREFRONT_CATEGORIES,
-  STOREFRONT_COLLECTIONS,
-} from "@/lib/storefront-data";
+import type { NavCategoryWithProducts } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import { usePresence, useScrollLock } from "@/hooks/usePresence";
 
@@ -74,13 +71,15 @@ function MobilePrimaryNav({
   );
 }
 
-export function Header() {
+interface HeaderProps {
+  categories: NavCategoryWithProducts[];
+}
+
+export function Header({ categories }: HeaderProps) {
   const router = useRouter();
   const { cartCount, openDrawer } = useCart();
   const { isAuthenticated, openAuthModal } = useAuthModal();
-  const [openDropdown, setOpenDropdown] = useState<"shop" | "collections" | null>(
-    null
-  );
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -96,12 +95,12 @@ export function Header() {
         headerRef.current &&
         !headerRef.current.contains(event.target as Node)
       ) {
-        setOpenDropdown(null);
+        setCollectionsOpen(false);
       }
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpenDropdown(null);
+        setCollectionsOpen(false);
         setSearchOpen(false);
         setMobileMenuOpen(false);
       }
@@ -136,6 +135,7 @@ export function Header() {
     <>
       <header
         ref={headerRef}
+        onMouseLeave={() => setCollectionsOpen(false)}
         className="sticky top-0 z-40 w-full bg-ivory/95 backdrop-blur-sm"
       >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 h-16 lg:h-[72px] flex items-center justify-between gap-4">
@@ -154,108 +154,38 @@ export function Header() {
             Home
           </Link>
 
-          {/* Shop Dropdown */}
+          <Link
+            href="/shop"
+            onMouseEnter={() => setCollectionsOpen(false)}
+            className="hover:text-chocolate transition-colors py-2"
+          >
+            Shop All
+          </Link>
+
+          {/* Collections Mega-Menu Trigger */}
           <div
             className="relative"
-            onMouseEnter={() => setOpenDropdown("shop")}
-            onMouseLeave={() => setOpenDropdown(null)}
+            onMouseEnter={() => setCollectionsOpen(true)}
           >
             <button
               type="button"
-              onClick={() =>
-                setOpenDropdown(openDropdown === "shop" ? null : "shop")
-              }
-              aria-expanded={openDropdown === "shop"}
-              className="inline-flex items-center gap-1 py-2 hover:text-chocolate transition-colors"
-            >
-              <span>Shop</span>
-              <ChevronDown
-                className={cn(
-                  "h-3.5 w-3.5 transition-transform",
-                  openDropdown === "shop" && "rotate-180"
-                )}
-              />
-            </button>
-
-            {openDropdown === "shop" && (
-              <div className="absolute left-0 top-full pt-1 w-60 z-50 zc-drop">
-                <div className="rounded-md border border-border bg-cream-light shadow-sm py-2">
-                  <Link
-                    href="/shop"
-                    onClick={() => setOpenDropdown(null)}
-                    className="block px-4 py-2 text-[13px] font-medium text-foreground hover:bg-ivory transition-colors"
-                  >
-                    Shop All Products
-                  </Link>
-                  <div className="my-1 border-t border-border/70" />
-                  {STOREFRONT_CATEGORIES.map((category) => (
-                    <Link
-                      key={category.id}
-                      href={`/shop?category=${category.slug}`}
-                      onClick={() => setOpenDropdown(null)}
-                      className="block px-4 py-1.5 text-[13px] text-foreground/85 hover:bg-ivory hover:text-chocolate transition-colors"
-                    >
-                      {category.name}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Collections Dropdown */}
-          <div
-            className="relative"
-            onMouseEnter={() => setOpenDropdown("collections")}
-            onMouseLeave={() => setOpenDropdown(null)}
-          >
-            <button
-              type="button"
-              onClick={() =>
-                setOpenDropdown(
-                  openDropdown === "collections" ? null : "collections"
-                )
-              }
-              aria-expanded={openDropdown === "collections"}
+              onClick={() => setCollectionsOpen((prev) => !prev)}
+              aria-expanded={collectionsOpen}
               className="inline-flex items-center gap-1 py-2 hover:text-chocolate transition-colors"
             >
               <span>Collections</span>
               <ChevronDown
                 className={cn(
                   "h-3.5 w-3.5 transition-transform",
-                  openDropdown === "collections" && "rotate-180"
+                  collectionsOpen && "rotate-180"
                 )}
               />
             </button>
-
-            {openDropdown === "collections" && (
-              <div className="absolute left-0 top-full pt-1 w-60 z-50 zc-drop">
-                <div className="rounded-md border border-border bg-cream-light shadow-sm py-2">
-                  <Link
-                    href="/collections"
-                    onClick={() => setOpenDropdown(null)}
-                    className="block px-4 py-2 text-[13px] font-medium text-foreground hover:bg-ivory transition-colors"
-                  >
-                    All Collections
-                  </Link>
-                  <div className="my-1 border-t border-border/70" />
-                  {STOREFRONT_COLLECTIONS.map((col) => (
-                    <Link
-                      key={col.id}
-                      href={`/collections/${col.slug}`}
-                      onClick={() => setOpenDropdown(null)}
-                      className="block px-4 py-1.5 text-[13px] text-foreground/85 hover:bg-ivory hover:text-chocolate transition-colors"
-                    >
-                      {col.name}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
           <Link
             href="/about"
+            onMouseEnter={() => setCollectionsOpen(false)}
             className="hover:text-chocolate transition-colors py-2"
           >
             About
@@ -274,30 +204,26 @@ export function Header() {
             <Search className="h-[19px] w-[19px]" strokeWidth={1.6} />
           </button>
 
-          {isAuthenticated ? (
-            <Link
-              href="/account"
-              aria-label="Account"
-              className="p-1 text-foreground hover:text-chocolate transition-colors"
-            >
-              <User className="h-[19px] w-[19px]" strokeWidth={1.6} />
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={() => openAuthModal("login")}
-              aria-label="Sign in"
-              className="p-1 text-foreground hover:text-chocolate transition-colors"
-            >
-              <User className="h-[19px] w-[19px]" strokeWidth={1.6} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (isAuthenticated) {
+                router.push("/account");
+              } else {
+                openAuthModal("login");
+              }
+            }}
+            aria-label="Account"
+            className="hidden lg:inline-flex p-1 text-foreground hover:text-chocolate transition-colors cursor-pointer"
+          >
+            <User className="h-[19px] w-[19px]" strokeWidth={1.6} />
+          </button>
 
           <button
             type="button"
             onClick={openDrawer}
             aria-label={`Shopping bag with ${cartCount} items`}
-            className="relative p-1 text-foreground hover:text-chocolate transition-colors"
+            className="hidden lg:inline-flex relative p-1 text-foreground hover:text-chocolate transition-colors"
           >
             <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.6} />
             <span className="absolute -top-1 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-chocolate text-cream-light text-[10px] font-medium flex items-center justify-center leading-none">
@@ -317,6 +243,60 @@ export function Header() {
           </button>
         </div>
       </div>
+
+      {/* Desktop Collections Mega-Menu */}
+      {collectionsOpen && categories.length > 0 && (
+        <div
+          className="hidden lg:block absolute inset-x-0 top-full z-50 min-h-[340px] border-t border-border/80 border-b border-border bg-cream-light shadow-lg zc-drop"
+          onMouseEnter={() => setCollectionsOpen(true)}
+          onMouseLeave={() => setCollectionsOpen(false)}
+        >
+          <div className="mx-auto max-w-[1320px] px-6 lg:px-8 py-9">
+            <div
+              className="grid gap-6 xl:gap-8"
+              style={{
+                gridTemplateColumns: `repeat(${Math.min(Math.max(categories.length, 1), 7)}, minmax(0, 1fr))`,
+              }}
+            >
+              {categories.map((category) => (
+                <div key={category.id} className="min-w-0">
+                  <Link
+                    href={`/shop?category=${category.slug}`}
+                    onClick={() => setCollectionsOpen(false)}
+                    className="block font-serif text-[15px] font-semibold leading-snug text-foreground pb-2 mb-2.5 border-b border-border hover:text-chocolate transition-colors"
+                  >
+                    {category.name}
+                  </Link>
+                  {category.products.length > 0 ? (
+                    <ul className="space-y-1.5">
+                      {category.products.map((product) => (
+                        <li key={product.id}>
+                          <Link
+                            href={`/products/${product.slug}`}
+                            onClick={() => setCollectionsOpen(false)}
+                            className="block text-[12.5px] leading-snug text-muted hover:text-chocolate transition-colors truncate"
+                            title={product.name}
+                          >
+                            {product.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <Link
+                      href={`/shop?category=${category.slug}`}
+                      onClick={() => setCollectionsOpen(false)}
+                      className="block text-[12px] text-muted/80 hover:text-chocolate transition-colors"
+                    >
+                      Explore {category.name}
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Expandable Search Bar */}
       {search.rendered && (
@@ -407,7 +387,7 @@ export function Header() {
                   </Link>
                 </div>
                 <ul className="space-y-0.5">
-                  {STOREFRONT_CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <li key={cat.id}>
                       <Link
                         href={`/shop?category=${cat.slug}`}

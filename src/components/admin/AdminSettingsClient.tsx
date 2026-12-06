@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { adminQueryKeys } from "@/lib/admin/queries";
 import { updateShippingConfigAction } from "@/actions/admin-settings";
 import { retryEmailOutboxAction } from "@/actions/admin-orders";
 
@@ -12,7 +13,7 @@ export function AdminSettingsClient({
   initialThresholdPaise: number;
   initialShippingPaise: number;
 }) {
-  const router = useRouter();
+  const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [thresholdInr, setThresholdInr] = useState(
     String(Math.round(initialThresholdPaise / 100))
@@ -40,7 +41,9 @@ export function AdminSettingsClient({
         return;
       }
       setMessage("Shipping settings saved.");
-      router.refresh();
+      void queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.settings(),
+      });
     });
   }
 
@@ -55,7 +58,12 @@ export function AdminSettingsClient({
       setOutboxMsg(
         `Processed outbox: ${res.data.sent} sent, ${res.data.failed} failed.`
       );
-      router.refresh();
+      void queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.settings(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.overview(),
+      });
     });
   }
 
@@ -69,7 +77,10 @@ export function AdminSettingsClient({
           Shipping Configuration
         </h2>
         <div>
-          <label htmlFor="st-threshold" className="block text-xs font-medium mb-1">
+          <label
+            htmlFor="st-threshold"
+            className="block text-xs font-medium mb-1"
+          >
             Free Shipping Threshold (INR)
           </label>
           <input

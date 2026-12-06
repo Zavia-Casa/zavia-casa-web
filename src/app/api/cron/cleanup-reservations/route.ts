@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
+import { releaseExpiredReservations } from "@/lib/orders/operations";
 import { authenticateCronRequest } from "@/lib/cron/auth";
 import { toSafeErrorPayload } from "@/lib/errors";
 
@@ -24,10 +25,7 @@ async function handleCleanup(request: NextRequest) {
     }
 
     const admin = createAdminClient();
-    const { data, error } = await admin.rpc("release_expired_reservations");
-    if (error) {
-      throw error;
-    }
+    const data = await releaseExpiredReservations(admin);
 
     return NextResponse.json({ success: true, data });
   } catch (error) {

@@ -4,6 +4,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { getAuthenticatedUser, isAdminUser } from "@/lib/auth";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { AdminHeader } from "@/components/admin/AdminHeader";
+import { AdminQueryProvider } from "@/components/admin/AdminQueryProvider";
+import { AdminShellSkeleton } from "@/components/admin/AdminSkeletons";
 
 export const metadata: Metadata = {
   title: {
@@ -36,13 +39,20 @@ async function AdminGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const adminEmail = user.email ?? "Administrator";
+
   return (
-    <div className="zc-admin min-h-screen flex flex-col lg:flex-row bg-background text-foreground print:bg-white">
-      <AdminSidebar adminEmail={user.email ?? "Administrator"} />
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 print:p-0">
-        {children}
-      </main>
-    </div>
+    <AdminQueryProvider>
+      <div className="zc-admin min-h-screen flex flex-col lg:flex-row bg-background text-foreground print:bg-white">
+        <AdminSidebar adminEmail={adminEmail} />
+        <div className="flex-1 min-w-0 flex flex-col">
+          <AdminHeader adminEmail={adminEmail} />
+          <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 print:p-0">
+            {children}
+          </main>
+        </div>
+      </div>
+    </AdminQueryProvider>
   );
 }
 
@@ -52,13 +62,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center text-sm text-muted">
-          Verifying administrator session...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminShellSkeleton />}>
       <AdminGuard>{children}</AdminGuard>
     </Suspense>
   );

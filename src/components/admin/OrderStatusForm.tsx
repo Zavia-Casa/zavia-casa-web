@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { adminQueryKeys } from "@/lib/admin/queries";
 import { updateOrderStatusAction } from "@/actions/admin-orders";
 import {
   COURIER_PARTNERS,
@@ -24,6 +26,7 @@ export function OrderStatusForm({
   initialTrackingUrl,
 }: OrderStatusFormProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [toStatus, setToStatus] = useState<AdminOrderStatus>(currentStatus);
   const [courierName, setCourierName] = useState(
@@ -61,6 +64,12 @@ export function OrderStatusForm({
         text: `Status updated to "${result.data.orderStatus}". Outbox queued (sent: ${result.data.emailSent}).`,
       });
       setNote("");
+      void queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.ordersAll(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.overview(),
+      });
       router.refresh();
     });
   }
@@ -118,7 +127,7 @@ export function OrderStatusForm({
               required
               value={trackingId}
               onChange={(e) => setTrackingId(e.target.value)}
-              placeholder="AWB / Consignment number"
+              placeholder="Enter tracking ID"
               className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
             />
           </div>
@@ -132,7 +141,7 @@ export function OrderStatusForm({
               required
               value={trackingUrl}
               onChange={(e) => setTrackingUrl(e.target.value)}
-              placeholder="https://..."
+              placeholder="Enter tracking URL"
               className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
             />
           </div>
@@ -148,7 +157,7 @@ export function OrderStatusForm({
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Optional audit note"
+          placeholder="Enter note"
           className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
         />
       </div>

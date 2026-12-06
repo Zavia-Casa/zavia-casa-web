@@ -44,6 +44,7 @@ interface ProductMediaManagerProps {
   title?: string;
   subtitle?: string;
   compact?: boolean;
+  folder?: "products" | "variants";
 }
 
 export function ProductMediaManager({
@@ -55,6 +56,7 @@ export function ProductMediaManager({
   title = "Product Images",
   subtitle = "Upload up to 5 product photographs (JPEG, PNG, WebP • Max 5 MB each).",
   compact = false,
+  folder = "products",
 }: ProductMediaManagerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
@@ -105,48 +107,13 @@ export function ProductMediaManager({
     );
 
     try {
-      const signRes = await fetch("/api/admin/cloudinary/sign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          folder: "zavia-casa/products",
-          mimeType: file.type,
-          fileSizeBytes: file.size,
-        }),
-      });
-
-      const signJson = (await signRes.json()) as {
-        success: boolean;
-        data?: {
-          cloudName: string;
-          apiKey: string;
-          timestamp: number;
-          folder: string;
-          signature: string;
-        };
-        error?: { message?: string };
-      };
-
-      if (!signRes.ok || !signJson.success || !signJson.data) {
-        throw new Error(
-          signJson.error?.message || "Unable to authorize upload."
-        );
-      }
-
-      const { cloudName, apiKey, timestamp, folder, signature } = signJson.data;
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("api_key", apiKey);
-      formData.append("timestamp", String(timestamp));
       formData.append("folder", folder);
-      formData.append("signature", signature);
 
       const secureUrl = await new Promise<string>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open(
-          "POST",
-          `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`
-        );
+        xhr.open("POST", "/api/admin/storage/upload");
 
         xhr.upload.onprogress = (event) => {
           if (event.lengthComputable) {
@@ -163,21 +130,23 @@ export function ProductMediaManager({
         };
 
         xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              const parsed = JSON.parse(xhr.responseText) as {
-                secure_url?: string;
-              };
-              if (parsed.secure_url) {
-                resolve(parsed.secure_url);
-              } else {
-                reject(new Error("Image upload did not return a valid URL."));
-              }
-            } catch {
-              reject(new Error("Unexpected response from image upload service."));
+          try {
+            const parsed = JSON.parse(xhr.responseText) as {
+              success?: boolean;
+              data?: { url?: string };
+              error?: { message?: string };
+            };
+            if (xhr.status >= 200 && xhr.status < 300 && parsed.success && parsed.data?.url) {
+              resolve(parsed.data.url);
+            } else {
+              reject(
+                new Error(
+                  parsed.error?.message || `Upload failed (${xhr.status}).`
+                )
+              );
             }
-          } else {
-            reject(new Error(`Upload failed (${xhr.status}).`));
+          } catch {
+            reject(new Error("Unexpected response from image upload service."));
           }
         };
 
@@ -419,7 +388,7 @@ export function ProductMediaManager({
                 <div className="relative aspect-[4/5] w-full bg-ivory overflow-hidden">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={src}
+                    src={src ?? undefined}
                     alt={item.altText || productName || `Product image ${idx + 1}`}
                     className="h-full w-full object-cover object-top"
                   />

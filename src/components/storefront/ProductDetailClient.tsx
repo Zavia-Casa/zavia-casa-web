@@ -14,7 +14,7 @@ interface ProductDetailClientProps {
 
 export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const router = useRouter();
-  const { addItem, openDrawer } = useCart();
+  const { addItem, openDrawer, shippingConfig } = useCart();
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
@@ -50,18 +50,14 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   );
 
   const images = useMemo(() => {
-    const variantImgs = selectedVariant?.images ?? [];
+    const variantImgs = (selectedVariant?.images ?? []).filter(
+      (img) => !img.cloudinary_url.trim().startsWith("/images/")
+    );
     if (variantImgs.length > 0) return variantImgs;
-    if (product.images.length > 0) return product.images;
-    return [
-      {
-        id: "fallback",
-        cloudinary_url: "/images/banner-new-arrivals.jpg",
-        alt_text: product.name,
-        display_order: 0,
-      },
-    ];
-  }, [selectedVariant, product.images, product.name]);
+    return product.images.filter(
+      (img) => !img.cloudinary_url.trim().startsWith("/images/")
+    );
+  }, [selectedVariant, product.images]);
 
   const safeActiveImageIndex =
     activeImageIndex < images.length ? activeImageIndex : 0;
@@ -75,9 +71,19 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     ? Math.min(selectedVariant.stock_quantity, 20)
     : 1;
 
+  const displayPricePaise =
+    selectedVariant?.price_paise && selectedVariant.price_paise > 0
+      ? selectedVariant.price_paise
+      : product.price_paise;
+
+  const displayCompareAtPaise =
+    selectedVariant?.compare_at_price_paise !== undefined &&
+    selectedVariant?.compare_at_price_paise !== null
+      ? selectedVariant.compare_at_price_paise
+      : product.compare_at_price_paise;
+
   const hasDiscount =
-    product.compare_at_price_paise !== null &&
-    product.compare_at_price_paise > product.price_paise;
+    displayCompareAtPaise !== null && displayCompareAtPaise > displayPricePaise;
 
   async function handleAddToCart(buyNow = false) {
     if (!selectedVariant || !isAvailable) {
@@ -101,40 +107,34 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     }
   }
 
+  const colorHexByName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const v of product.variants) {
+      if (v.color_hex && !map.has(v.color)) {
+        map.set(v.color, v.color_hex);
+      }
+    }
+    return map;
+  }, [product.variants]);
+
   const activeImage = images[safeActiveImageIndex] ?? images[0];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-      {/* Gallery */}
-      <div className="lg:col-span-6 space-y-3">
-        <div className="relative aspect-[4/4.6] w-full overflow-hidden rounded-[8px] border border-border bg-ivory">
-          <Image
-            src={activeImage.cloudinary_url}
-            alt={activeImage.alt_text || product.name}
-            fill
-            priority
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            className="object-cover object-top"
-          />
-          {hasDiscount && (
-            <span className="absolute top-3 left-3 rounded-[4px] bg-chocolate px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-cream-light">
-              Sale
-            </span>
-          )}
-        </div>
-
-        {images.length > 1 && (
-          <div className="grid grid-cols-5 gap-2.5">
+      {/* Gallery: Left vertical thumbnails on desktop, centered bottom thumbnails on mobile */}
+      <div className="lg:col-span-6 flex flex-col-reverse md:flex-row gap-3">
+        {images.length > 0 && (
+          <div className="flex flex-row flex-wrap items-center justify-center gap-2.5 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:w-[78px] lg:w-[86px] md:shrink-0">
             {images.map((img, idx) => (
               <button
                 key={img.id}
                 type="button"
                 onClick={() => setActiveImageIndex(idx)}
                 className={cn(
-                  "relative aspect-square overflow-hidden rounded-[6px] border bg-ivory",
+                  "relative h-16 w-16 sm:h-[72px] sm:w-[72px] md:h-auto md:w-full md:aspect-square shrink-0 overflow-hidden rounded-[6px] bg-ivory transition-all",
                   idx === safeActiveImageIndex
-                    ? "border-chocolate ring-1 ring-chocolate"
-                    : "border-border hover:border-border-strong"
+                    ? "ring-2 ring-chocolate ring-offset-1 ring-offset-background"
+                    : "ring-1 ring-black/10 opacity-80 hover:opacity-100"
                 )}
                 aria-label={`View image ${idx + 1} of ${product.name}`}
               >
@@ -149,6 +149,28 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             ))}
           </div>
         )}
+
+        <div className="relative flex-1 aspect-[4/4.6] w-full overflow-hidden rounded-[8px] bg-ivory">
+          {activeImage ? (
+            <Image
+              src={activeImage.cloudinary_url}
+              alt={activeImage.alt_text || product.name}
+              fill
+              priority
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="object-cover object-top"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-sm text-muted">
+              No image available
+            </div>
+          )}
+          {hasDiscount && (
+            <span className="absolute top-3 left-3 rounded-[4px] bg-chocolate px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-cream-light">
+              Sale
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Details */}
@@ -162,11 +184,11 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
         <div className="mt-4 flex items-baseline gap-3">
           <span className="text-xl font-medium text-foreground">
-            {formatMoney(product.price_paise, "INR")}
+            {formatMoney(displayPricePaise, "INR")}
           </span>
-          {hasDiscount && product.compare_at_price_paise !== null && (
+          {hasDiscount && displayCompareAtPaise !== null && (
             <span className="text-sm text-muted line-through">
-              {formatMoney(product.compare_at_price_paise, "INR")}
+              {formatMoney(displayCompareAtPaise, "INR")}
             </span>
           )}
         </div>
@@ -175,36 +197,75 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           {product.description}
         </p>
 
-        {/* Color Selector */}
+        {/* Color Selector (Round Swatches) */}
         {colors.length > 0 && (
           <div className="mt-6">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted mb-2">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted mb-2.5">
               Color: <span className="text-foreground">{selectedColor}</span>
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               {colors.map((color) => {
                 const hasStockForColor = product.variants.some(
                   (v) => v.color === color && v.is_active && v.stock_quantity > 0
                 );
+                const swatchHex = colorHexByName.get(color);
+                const isSelected = selectedColor === color;
+
                 return (
                   <button
                     key={color}
                     type="button"
                     disabled={!hasStockForColor}
+                    title={color}
+                    aria-label={`Select color ${color}${!hasStockForColor ? " (Out of stock)" : ""}`}
+                    aria-pressed={isSelected}
                     onClick={() => {
                       setSelectedColor(color);
+                      const matchingCurrentSize = product.variants.find(
+                        (v) =>
+                          v.color === color &&
+                          v.size === selectedSize &&
+                          v.is_active &&
+                          v.stock_quantity > 0
+                      );
+                      if (!matchingCurrentSize) {
+                        const firstInStockForColor = product.variants.find(
+                          (v) =>
+                            v.color === color &&
+                            v.is_active &&
+                            v.stock_quantity > 0
+                        );
+                        if (firstInStockForColor) {
+                          setSelectedSize(firstInStockForColor.size);
+                        }
+                      }
                       setActiveImageIndex(0);
                       setQuantity(1);
                     }}
                     className={cn(
-                      "rounded-[5px] border px-3.5 py-1.5 text-xs transition-colors",
-                      selectedColor === color
-                        ? "border-chocolate bg-ivory font-medium text-foreground"
-                        : "border-border bg-cream-light text-foreground/85 hover:border-border-strong",
-                      !hasStockForColor && "opacity-45 line-through cursor-not-allowed"
+                      "relative flex h-8 w-8 items-center justify-center rounded-full transition-all",
+                      isSelected
+                        ? "ring-2 ring-chocolate ring-offset-2 ring-offset-background scale-105"
+                        : "ring-1 ring-black/20 hover:ring-chocolate/60",
+                      !hasStockForColor && "opacity-40 cursor-not-allowed"
                     )}
+                    style={
+                      swatchHex ? { backgroundColor: swatchHex } : undefined
+                    }
                   >
-                    {color}
+                    {!swatchHex && (
+                      <span className="text-[10px] font-medium text-foreground">
+                        {color.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                    {!hasStockForColor && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                      >
+                        <span className="h-[1.5px] w-full -rotate-45 bg-foreground/70" />
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -317,16 +378,86 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             type="button"
             disabled={!isAvailable || submitting !== null}
             onClick={() => void handleAddToCart(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-[5px] border border-chocolate bg-transparent px-6 py-3 text-sm font-medium text-chocolate hover:bg-ivory transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center justify-center gap-2 rounded-[5px] bg-gold px-6 py-3 text-sm font-medium text-cream-light hover:bg-[#9f8450] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span>{submitting === "buy" ? "Redirecting..." : "Buy Now"}</span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mt-4 text-xs text-muted">
-          Free shipping on orders over ₹999 • Easy 30-day returns
-        </p>
+        {shippingConfig && (
+          <p className="mt-4 text-xs text-muted">
+            Free shipping on orders over{" "}
+            {formatMoney(shippingConfig.freeShippingThresholdPaise, "INR")} •
+            Easy 30-day returns
+          </p>
+        )}
+
+        {product.features && product.features.length > 0 && (
+          <div className="mt-7 border-t border-border pt-5">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted mb-3">
+              Product Features
+            </h2>
+            <dl className="divide-y divide-border/70 rounded-[6px] border border-border bg-cream-light">
+              {product.features.map((feat) => (
+                <div
+                  key={feat.id}
+                  className="grid grid-cols-12 gap-2 px-3.5 py-2.5 text-xs"
+                >
+                  <dt className="col-span-5 font-medium text-foreground">
+                    {feat.feature_key}
+                  </dt>
+                  <dd className="col-span-7 text-muted">
+                    {feat.feature_value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+      </div>
+
+      {/* Fixed Bottom Purchase Bar (Mobile Only) */}
+      <div
+        role="region"
+        aria-label="Quick purchase bar"
+        className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-cream-light/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(36,23,16,0.08)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="mx-auto flex h-14 sm:h-[68px] max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-2">
+              <span className="text-lg sm:text-xl font-semibold text-foreground">
+                {formatMoney(displayPricePaise, "INR")}
+              </span>
+              {hasDiscount && displayCompareAtPaise !== null && (
+                <span className="text-xs sm:text-sm text-muted line-through">
+                  {formatMoney(displayCompareAtPaise, "INR")}
+                </span>
+              )}
+            </div>
+            {(selectedColor || selectedSize) && (
+              <p className="truncate text-[11px] text-muted">
+                {[selectedColor, selectedSize].filter(Boolean).join(" · ")}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={!isAvailable || submitting !== null}
+            onClick={() => void handleAddToCart(true)}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[5px] bg-gold px-6 sm:px-8 py-2.5 sm:py-3 text-sm font-medium text-cream-light hover:bg-[#9f8450] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <span>
+              {submitting === "buy"
+                ? "Redirecting..."
+                : isAvailable
+                  ? "Buy Now"
+                  : "Unavailable"}
+            </span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
   );
