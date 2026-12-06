@@ -3,10 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProductDetailSkeleton } from "@/components/ui/Skeleton";
-import { ArrowLeft } from "lucide-react";
-import { getActiveProductBySlug } from "@/lib/catalog";
+import {
+  getActiveProductBySlug,
+  getRelatedProductsByCategory,
+} from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import { ProductDetailClient } from "@/components/storefront/ProductDetailClient";
+import { ProductCard } from "@/components/storefront/ProductCard";
 
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -52,6 +55,10 @@ async function ProductDetailContent({
     notFound();
   }
 
+  const relatedProducts = product.category_id
+    ? await getRelatedProductsByCategory(product.category_id, product.id, 4)
+    : [];
+
   const inStock = product.variants.some(
     (v) => v.is_active && v.stock_quantity > 0
   );
@@ -85,21 +92,46 @@ async function ProductDetailContent({
         }}
       />
       <ProductDetailClient product={product} />
+
+      {relatedProducts.length > 0 && (
+        <section
+          aria-labelledby="related-products-heading"
+          className="mt-8 pt-5 sm:mt-14 sm:pt-10 border-t border-border"
+        >
+          <div className="mb-5 flex items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
+                You May Also Like
+              </p>
+              <h2
+                id="related-products-heading"
+                className="mt-1 font-serif text-2xl sm:text-3xl font-normal text-foreground"
+              >
+                Related Products
+              </h2>
+            </div>
+            <Link
+              href="/shop"
+              className="text-xs font-medium text-chocolate hover:underline"
+            >
+              View All
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            {relatedProducts.map((related) => (
+              <ProductCard key={related.id} product={related} />
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
 
 export default function ProductDetailPage({ params }: ProductDetailPageProps) {
   return (
-    <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-      <Link
-        href="/shop"
-        className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-chocolate transition-colors mb-6"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        <span>Back to Shop</span>
-      </Link>
-
+    <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-6 sm:pt-12 pb-14 lg:pb-12">
       <Suspense
         fallback={
           <ProductDetailSkeleton />

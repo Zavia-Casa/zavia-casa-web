@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ContentSkeleton } from "@/components/ui/Skeleton";
+import { OrderDetailSkeleton } from "@/components/ui/Skeleton";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -217,7 +217,7 @@ export default function CustomerOrderDetailPage({
 
       <Suspense
         fallback={
-          <ContentSkeleton label="Loading order details" />
+          <OrderDetailSkeleton />
         }
       >
         <CustomerOrderDetailContent params={params} />

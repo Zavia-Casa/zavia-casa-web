@@ -9,6 +9,7 @@ import {
   isValidOrderStatusTransition,
   type AdminOrderStatus,
 } from "@/lib/admin/order-rules";
+import { cancelOrderAndRestoreInventory } from "@/lib/orders/operations";
 import {
   enqueueOrderStatusEmail,
   processEmailOutboxBatch,
@@ -104,33 +105,11 @@ export async function updateOrderStatusAction(input: {
     let nextTrackingUrl: string | null = null;
 
     if (parsed.toStatus === "cancelled") {
-      const { data: cancelRaw, error: cancelErr } = await admin.rpc(
-        "cancel_order_and_restore_inventory",
-        {
-          p_order_id: parsed.orderId,
-          p_changed_by: adminUser.id,
-          p_note: parsed.note?.trim() || null,
-        }
-      );
-
-      if (cancelErr || !cancelRaw || typeof cancelRaw !== "object") {
-        if (cancelErr?.code === "P0002") {
-          throw new NotFoundError("Order not found.");
-        }
-        throw new ValidationError(
-          cancelErr?.message || "Unable to cancel order and restore inventory."
-        );
-      }
-
-      const cancelData = cancelRaw as {
-        order_number: string;
-        customer_name: string;
-        customer_email: string;
-        total_paise: number;
-        courier_name: string | null;
-        tracking_id: string | null;
-        tracking_url: string | null;
-      };
+      const cancelData = await cancelOrderAndRestoreInventory(admin, {
+        orderId: parsed.orderId,
+        changedBy: adminUser.id,
+        note: parsed.note?.trim() || null,
+      });
 
       orderNumber = cancelData.order_number;
       customerName = cancelData.customer_name;
@@ -235,7 +214,6 @@ export async function updateOrderStatusAction(input: {
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${parsed.orderId}`);
     if (parsed.toStatus === "cancelled") {
-      revalidatePath("/admin/inventory");
       revalidatePath("/admin/products");
       revalidatePath("/shop");
     }

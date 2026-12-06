@@ -1,0 +1,580 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { requireAdminUser } from "@/lib/auth";
+import {
+  parseHeroBannersRecord,
+  parsePromoBannersRecord,
+} from "@/lib/catalog";
+import { createAdminClient } from "@/lib/supabase/server";
+import { LOW_STOCK_THRESHOLD } from "@/lib/admin/product-utils";
+import { toSafeErrorPayload, ValidationError } from "@/lib/errors";
+import type { OrderStatus } from "@/types/database";
+
+const VALID_ORDER_STATUSES: readonly OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "processing",
+  "shipped",
+  "delivered",
+  "cancelled",
+  "refunded",
+  "reconciliation_required",
+];
+
+const VALID_PRODUCT_SORTS = [
+  "newest",
+  "oldest",
+  "price_asc",
+  "price_desc",
+  "name_asc",
+] as const;
+
+type AdminProductSort = (typeof VALID_PRODUCT_SORTS)[number];
+
+function parseOrderStatus(value: string | null): OrderStatus | null {
+  if (!value) return null;
+  return (VALID_ORDER_STATUSES as readonly string[]).includes(value)
+    ? (value as OrderStatus)
+    : null;
+}
+
+function parseProductSort(value: string | null): AdminProductSort {
+  if (value && (VALID_PRODUCT_SORTS as readonly string[]).includes(value)) {
+    return value as AdminProductSort;
+  }
+  return "newest";
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    await requireAdminUser();
+    const admin = createAdminClient();
+    const sp = request.nextUrl.searchParams;
+    const section = sp.get("section");
+
+    switch (section) {
+      case "overview": {
+        const [
+          { count: totalOrders },
+          { count: pendingOrders },
+          { count: shippedOrders },
+          { count: lowStockCount },
+          { count: pendingEmails },
+          { data: paidOrders },
+          { data: recentOrders },
+        ] = await Promise.all([
+          admin.from("orders").select("id", { count: "exact", head: true }),
+          admin
+            .from("orders")
+            .select("id", { count: "exact", head: true })
+            .in("order_status", ["pending", "confirmed", "processing"]),
+          admin
+            .from("orders")
+            .select("id", { count: "exact", head: true })
+            .eq("order_status", "shipped"),
+          admin
+            .from("product_variants")
+            .select("id", { count: "exact", head: true })
+            .lte("stock_quantity", 5)
+            .eq("is_active", true),
+          admin
+            .from("email_outbox")
+            .select("id", { count: "exact", head: true })
+            .in("status", ["pending", "failed"]),
+          admin
+            .from("orders")
+            .select("total_paise")
+            .eq("payment_status", "paid")
+            .limit(1000),
+          admin
+            .from("orders")
+            .select(
+              "id, order_number, customer_name, total_paise, order_status, payment_status, created_at"
+            )
+            .order("created_at", { ascending: false })
+            .limit(6),
+        ]);
+
+        const paidRevenuePaise = (paidOrders ?? []).reduce(
+          (sum, o) => sum + o.total_paise,
+          0
+        );
+
+        return NextResponse.json({
+          success: true,
+          data: {
+            paidRevenuePaise,
+            totalOrders: totalOrders ?? 0,
+            pendingOrders: pendingOrders ?? 0,
+            shippedOrders: shippedOrders ?? 0,
+            lowStockCount: lowStockCount ?? 0,
+            pendingEmails: pendingEmails ?? 0,
+            recentOrders: recentOrders ?? [],
+          },
+        });
+      }
+
+      case "orders": {
+        const q = sp.get("q")?.trim() || "";
+        const statusFilter = parseOrderStatus(sp.get("status")?.trim() ?? null);
+        const status = statusFilter ?? "all";
+        const fromDate = sp.get("from")?.trim() || "";
+        const toDate = sp.get("to")?.trim() || "";
+        const page = Math.max(1, Number.parseInt(sp.get("page") ?? "1", 10) || 1);
+        const pageSize = 20;
+
+        let query = admin
+          .from("orders")
+          .select(
+            "id, order_number, customer_name, created_at, total_paise, payment_status, order_status, courier_name, tracking_id",
+            { count: "exact" }
+          )
+          .order("created_at", { ascending: false });
+
+        if (statusFilter) {
+          query = query.eq("order_status", statusFilter);
+        }
+        if (q) {
+          const safe = q.replace(/[%_,]/g, " ").slice(0, 60);
+          query = query.or(
+            `order_number.ilike.%${safe}%,customer_name.ilike.%${safe}%,tracking_id.ilike.%${safe}%`
+          );
+        }
+        if (fromDate) {
+          query = query.gte("created_at", `${fromDate}T00:00:00Z`);
+        }
+        if (toDate) {
+          query = query.lte("created_at", `${toDate}T23:59:59Z`);
+        }
+
+        const from = (page - 1) * pageSize;
+        const to = from + pageSize - 1;
+        query = query.range(from, to);
+
+        const { data: orders, count } = await query;
+        const total = count ?? 0;
+        const hasMore = from + (orders?.length ?? 0) < total;
+
+        return NextResponse.json({
+          success: true,
+          data: {
+            orders: orders ?? [],
+            total,
+            page,
+            pageSize,
+            hasMore,
+            filters: { q, status, from: fromDate, to: toDate },
+          },
+        });
+      }
+
+      case "products": {
+        const q = sp.get("q")?.trim() || "";
+        const category = sp.get("category")?.trim() || "all";
+        const rawStatus = sp.get("status")?.trim();
+        const status =
+          rawStatus === "active" || rawStatus === "draft" ? rawStatus : "all";
+        const rawStock = sp.get("stock")?.trim();
+        const stock =
+          rawStock === "in_stock" ||
+          rawStock === "low_stock" ||
+          rawStock === "out_of_stock"
+            ? rawStock
+            : "all";
+        const sort = parseProductSort(sp.get("sort")?.trim() ?? null);
+        const page = Math.max(1, Number.parseInt(sp.get("page") ?? "1", 10) || 1);
+        const pageSize = 15;
+
+        const [
+          { data: allProductsMeta },
+          { data: allVariantsMeta },
+          { data: categories },
+          { data: sizes },
+          { data: colors },
+        ] = await Promise.all([
+          admin.from("products").select("id, is_active"),
+          admin
+            .from("product_variants")
+            .select("product_id, stock_quantity, is_active, sku"),
+          admin
+            .from("categories")
+            .select("id, name")
+            .order("display_order", { ascending: true }),
+          admin
+            .from("sizes")
+            .select("id, name, display_order, is_active")
+            .eq("is_active", true)
+            .order("display_order", { ascending: true }),
+          admin
+            .from("colors")
+            .select("id, name, hex_code, display_order, is_active")
+            .eq("is_active", true)
+            .order("display_order", { ascending: true }),
+        ]);
+
+        const stockByProduct = new Map<string, number>();
+        for (const v of allVariantsMeta ?? []) {
+          const prev = stockByProduct.get(v.product_id) ?? 0;
+          if (v.is_active) {
+            stockByProduct.set(v.product_id, prev + v.stock_quantity);
+          } else if (!stockByProduct.has(v.product_id)) {
+            stockByProduct.set(v.product_id, 0);
+          }
+        }
+
+        const allMeta = allProductsMeta ?? [];
+        const totalProducts = allMeta.length;
+        const activeProducts = allMeta.filter((p) => p.is_active).length;
+        const draftProducts = totalProducts - activeProducts;
+        const lowStockProducts = allMeta.filter((p) => {
+          const qty = stockByProduct.get(p.id) ?? 0;
+          return qty <= LOW_STOCK_THRESHOLD;
+        }).length;
+
+        let query = admin.from("products").select("*", { count: "exact" });
+
+        if (category !== "all") {
+          query = query.eq("category_id", category);
+        }
+        if (status === "active") {
+          query = query.eq("is_active", true);
+        } else if (status === "draft") {
+          query = query.eq("is_active", false);
+        }
+
+        if (stock !== "all") {
+          const matchingStockIds = allMeta
+            .filter((p) => {
+              const qty = stockByProduct.get(p.id) ?? 0;
+              if (stock === "out_of_stock") return qty === 0;
+              if (stock === "low_stock")
+                return qty > 0 && qty <= LOW_STOCK_THRESHOLD;
+              return qty > LOW_STOCK_THRESHOLD;
+            })
+            .map((p) => p.id);
+
+          if (matchingStockIds.length === 0) {
+            return NextResponse.json({
+              success: true,
+              data: {
+                products: [],
+                categories: categories ?? [],
+                sizes: sizes ?? [],
+                colors: colors ?? [],
+                summary: {
+                  totalProducts,
+                  activeProducts,
+                  draftProducts,
+                  lowStockProducts,
+                },
+                pagination: { page: 1, pageSize, total: 0, totalPages: 1 },
+                filters: { q, category, status, stock, sort },
+              },
+            });
+          }
+          query = query.in("id", matchingStockIds);
+        }
+
+        if (q) {
+          const safeQ = q.replace(/[%_,]/g, " ").slice(0, 80);
+          const lowerQ = safeQ.toLowerCase();
+          const skuMatchIds = Array.from(
+            new Set(
+              (allVariantsMeta ?? [])
+                .filter((v) => v.sku.toLowerCase().includes(lowerQ))
+                .map((v) => v.product_id)
+            )
+          );
+
+          if (skuMatchIds.length > 0) {
+            query = query.or(
+              `name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%,id.in.(${skuMatchIds.join(",")})`
+            );
+          } else {
+            query = query.or(`name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%`);
+          }
+        }
+
+        if (sort === "oldest") {
+          query = query.order("created_at", { ascending: true });
+        } else if (sort === "price_asc") {
+          query = query.order("price_paise", { ascending: true });
+        } else if (sort === "price_desc") {
+          query = query.order("price_paise", { ascending: false });
+        } else if (sort === "name_asc") {
+          query = query.order("name", { ascending: true });
+        } else {
+          query = query.order("created_at", { ascending: false });
+        }
+
+        const from = (page - 1) * pageSize;
+        const to = from + pageSize - 1;
+        query = query.range(from, to);
+
+        const { data: products, count } = await query;
+        const filteredTotal = count ?? 0;
+        const totalPages = Math.max(1, Math.ceil(filteredTotal / pageSize));
+
+        const productIds = (products ?? []).map((p) => p.id);
+        const [{ data: images }, { data: variants }, { data: features }] =
+          productIds.length > 0
+            ? await Promise.all([
+                admin
+                  .from("product_images")
+                  .select(
+                    "id, product_id, variant_id, cloudinary_url, alt_text, display_order"
+                  )
+                  .in("product_id", productIds)
+                  .order("display_order", { ascending: true }),
+                admin
+                  .from("product_variants")
+                  .select(
+                    "id, product_id, sku, size, color, stock_quantity, price_paise, compare_at_price_paise, is_active"
+                  )
+                  .in("product_id", productIds),
+                admin
+                  .from("product_features")
+                  .select(
+                    "id, product_id, feature_key, feature_value, display_order"
+                  )
+                  .in("product_id", productIds)
+                  .order("display_order", { ascending: true }),
+              ])
+            : [{ data: [] }, { data: [] }, { data: [] }];
+
+        const enriched = (products ?? []).map((p) => ({
+          ...p,
+          images: (images ?? []).filter(
+            (i) => i.product_id === p.id && i.variant_id === null
+          ),
+          features: (features ?? []).filter((f) => f.product_id === p.id),
+          variants: (variants ?? [])
+            .filter((v) => v.product_id === p.id)
+            .map((v) => ({
+              ...v,
+              images: (images ?? []).filter(
+                (i) => i.product_id === p.id && i.variant_id === v.id
+              ),
+            })),
+        }));
+
+        return NextResponse.json({
+          success: true,
+          data: {
+            products: enriched,
+            categories: categories ?? [],
+            sizes: sizes ?? [],
+            colors: colors ?? [],
+            summary: {
+              totalProducts,
+              activeProducts,
+              draftProducts,
+              lowStockProducts,
+            },
+            pagination: {
+              page: Math.min(page, totalPages),
+              pageSize,
+              total: filteredTotal,
+              totalPages,
+            },
+            filters: { q, category, status, stock, sort },
+          },
+        });
+      }
+
+      case "categories": {
+        const { data: categories } = await admin
+          .from("categories")
+          .select("*")
+          .order("display_order", { ascending: true });
+
+        return NextResponse.json({
+          success: true,
+          data: { categories: categories ?? [] },
+        });
+      }
+
+      case "sizes": {
+        const [{ data: sizes }, { data: variants }] = await Promise.all([
+          admin
+            .from("sizes")
+            .select("*")
+            .order("display_order", { ascending: true })
+            .order("name", { ascending: true }),
+          admin.from("product_variants").select("size_id, size"),
+        ]);
+
+        const countById = new Map<string, number>();
+        const countByName = new Map<string, number>();
+        for (const v of variants ?? []) {
+          if (v.size_id) {
+            countById.set(v.size_id, (countById.get(v.size_id) ?? 0) + 1);
+          }
+          const norm = v.size.trim().toLowerCase();
+          countByName.set(norm, (countByName.get(norm) ?? 0) + 1);
+        }
+
+        const enrichedSizes = (sizes ?? []).map((s) => ({
+          ...s,
+          assignedCount: Math.max(
+            countById.get(s.id) ?? 0,
+            countByName.get(s.name.trim().toLowerCase()) ?? 0
+          ),
+        }));
+
+        return NextResponse.json({
+          success: true,
+          data: { sizes: enrichedSizes },
+        });
+      }
+
+      case "colors": {
+        const [{ data: colors }, { data: variants }] = await Promise.all([
+          admin
+            .from("colors")
+            .select("*")
+            .order("display_order", { ascending: true })
+            .order("name", { ascending: true }),
+          admin.from("product_variants").select("color_id, color"),
+        ]);
+
+        const countById = new Map<string, number>();
+        const countByName = new Map<string, number>();
+        for (const v of variants ?? []) {
+          if (v.color_id) {
+            countById.set(v.color_id, (countById.get(v.color_id) ?? 0) + 1);
+          }
+          const norm = v.color.trim().toLowerCase();
+          countByName.set(norm, (countByName.get(norm) ?? 0) + 1);
+        }
+
+        const enrichedColors = (colors ?? []).map((c) => ({
+          ...c,
+          assignedCount: Math.max(
+            countById.get(c.id) ?? 0,
+            countByName.get(c.name.trim().toLowerCase()) ?? 0
+          ),
+        }));
+
+        return NextResponse.json({
+          success: true,
+          data: { colors: enrichedColors },
+        });
+      }
+
+      case "banners": {
+        const { data: rows } = await admin
+          .from("site_settings")
+          .select("key, value")
+          .in("key", ["hero_banner", "promo_banners"]);
+
+        const rowMap = new Map((rows ?? []).map((r) => [r.key, r.value]));
+
+        return NextResponse.json({
+          success: true,
+          data: {
+            banners: parseHeroBannersRecord(rowMap.get("hero_banner")),
+            promoBanners: parsePromoBannersRecord(rowMap.get("promo_banners")),
+          },
+        });
+      }
+
+      case "customers": {
+        const [{ data: profiles }, { data: orders }] = await Promise.all([
+          admin
+            .from("profiles")
+            .select("id, full_name, phone, created_at")
+            .order("created_at", { ascending: false })
+            .limit(100),
+          admin
+            .from("orders")
+            .select("user_id")
+            .not("user_id", "is", null)
+            .limit(1000),
+        ]);
+
+        const orderCountByUser = new Map<string, number>();
+        for (const o of orders ?? []) {
+          if (o.user_id) {
+            orderCountByUser.set(
+              o.user_id,
+              (orderCountByUser.get(o.user_id) ?? 0) + 1
+            );
+          }
+        }
+
+        const customers = (profiles ?? []).map((p) => ({
+          id: p.id,
+          full_name: p.full_name,
+          phone: p.phone,
+          created_at: p.created_at,
+          orderCount: orderCountByUser.get(p.id) ?? 0,
+        }));
+
+        return NextResponse.json({
+          success: true,
+          data: { customers },
+        });
+      }
+
+      case "newsletter": {
+        const { data: subscribers } = await admin
+          .from("newsletter_subscribers")
+          .select("id, email, status, created_at")
+          .order("created_at", { ascending: false })
+          .limit(200);
+
+        return NextResponse.json({
+          success: true,
+          data: { subscribers: subscribers ?? [] },
+        });
+      }
+
+      case "settings": {
+        const [{ data: shippingRow }, { data: outboxRows }] = await Promise.all(
+          [
+            admin
+              .from("site_settings")
+              .select("value")
+              .eq("key", "shipping_config")
+              .maybeSingle(),
+            admin
+              .from("email_outbox")
+              .select(
+                "id, recipient_email, template_key, status, attempts, last_error, created_at"
+              )
+              .order("created_at", { ascending: false })
+              .limit(20),
+          ]
+        );
+
+        const rawShipping = shippingRow?.value as
+          | Record<string, unknown>
+          | undefined;
+        const freeShippingThresholdPaise =
+          typeof rawShipping?.free_shipping_threshold_paise === "number"
+            ? rawShipping.free_shipping_threshold_paise
+            : 0;
+        const standardShippingPaise =
+          typeof rawShipping?.standard_shipping_paise === "number"
+            ? rawShipping.standard_shipping_paise
+            : 0;
+
+        return NextResponse.json({
+          success: true,
+          data: {
+            freeShippingThresholdPaise,
+            standardShippingPaise,
+            outboxRows: outboxRows ?? [],
+          },
+        });
+      }
+
+      default:
+        throw new ValidationError("Unknown admin data section.");
+    }
+  } catch (error) {
+    const { status, payload } = toSafeErrorPayload(error);
+    return NextResponse.json({ success: false, error: payload }, { status });
+  }
+}
+

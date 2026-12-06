@@ -17,10 +17,11 @@ export default function CartPage() {
     removeItem,
   } = useCart();
 
-  const isFreeShipping =
-    subtotalPaise >= shippingConfig.freeShippingThresholdPaise;
+  const isFreeShipping = shippingConfig
+    ? subtotalPaise >= shippingConfig.freeShippingThresholdPaise
+    : false;
   const estimatedShipping =
-    items.length === 0
+    items.length === 0 || !shippingConfig
       ? 0
       : isFreeShipping
         ? 0
@@ -68,13 +69,19 @@ export default function CartPage() {
                   href={`/products/${item.productSlug}`}
                   className="relative h-28 w-24 shrink-0 overflow-hidden rounded-[6px] border border-border bg-ivory"
                 >
-                  <Image
-                    src={item.imageUrl || "/images/banner-new-arrivals.jpg"}
-                    alt={item.productName}
-                    fill
-                    sizes="96px"
-                    className="object-cover object-top"
-                  />
+                  {item.imageUrl ? (
+                    <Image
+                      src={item.imageUrl}
+                      alt={item.productName}
+                      fill
+                      sizes="96px"
+                      className="object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-[10px] text-muted">
+                      No image
+                    </div>
+                  )}
                 </Link>
 
                 <div className="flex-1 min-w-0 flex flex-col justify-between">

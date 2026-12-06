@@ -161,6 +161,7 @@ export interface Database {
           compare_at_price_paise: number | null;
           is_active: boolean;
           is_featured: boolean;
+          product_type: "single" | "variants";
           created_at: string;
           updated_at: string;
         };
@@ -174,6 +175,7 @@ export interface Database {
           compare_at_price_paise?: number | null;
           is_active?: boolean;
           is_featured?: boolean;
+          product_type?: "single" | "variants";
           created_at?: string;
           updated_at?: string;
         };
@@ -187,6 +189,7 @@ export interface Database {
           compare_at_price_paise?: number | null;
           is_active?: boolean;
           is_featured?: boolean;
+          product_type?: "single" | "variants";
           created_at?: string;
           updated_at?: string;
         };
@@ -240,6 +243,90 @@ export interface Database {
         };
         Relationships: [];
       };
+      product_features: {
+        Row: {
+          id: string;
+          product_id: string;
+          feature_key: string;
+          feature_value: string;
+          display_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          product_id: string;
+          feature_key: string;
+          feature_value: string;
+          display_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          product_id?: string;
+          feature_key?: string;
+          feature_value?: string;
+          display_order?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      sizes: {
+        Row: {
+          id: string;
+          name: string;
+          display_order: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          display_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          display_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      colors: {
+        Row: {
+          id: string;
+          name: string;
+          hex_code: string;
+          display_order: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          hex_code: string;
+          display_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          hex_code?: string;
+          display_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       product_variants: {
         Row: {
           id: string;
@@ -247,7 +334,11 @@ export interface Database {
           sku: string;
           size: string;
           color: string;
+          size_id: string | null;
+          color_id: string | null;
           stock_quantity: number;
+          price_paise: number | null;
+          compare_at_price_paise: number | null;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -258,7 +349,11 @@ export interface Database {
           sku: string;
           size: string;
           color: string;
+          size_id?: string | null;
+          color_id?: string | null;
           stock_quantity?: number;
+          price_paise?: number | null;
+          compare_at_price_paise?: number | null;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -269,7 +364,11 @@ export interface Database {
           sku?: string;
           size?: string;
           color?: string;
+          size_id?: string | null;
+          color_id?: string | null;
           stock_quantity?: number;
+          price_paise?: number | null;
+          compare_at_price_paise?: number | null;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -659,78 +758,7 @@ export interface Database {
       };
     };
     Views: Record<string, never>;
-    Functions: {
-      is_admin: {
-        Args: Record<string, never>;
-        Returns: boolean;
-      };
-      create_order_with_reservations: {
-        Args: {
-          p_idempotency_key: string;
-          p_order_number: string;
-          p_user_id: string | null;
-          p_customer_name: string;
-          p_customer_email: string;
-          p_customer_phone: string;
-          p_address_line1: string;
-          p_landmark: string | null;
-          p_city: string;
-          p_district: string | null;
-          p_state: string;
-          p_postal_code: string;
-          p_guest_token_hash: string | null;
-          p_items: Json;
-          p_reservation_minutes?: number;
-        };
-        Returns: Json;
-      };
-      finalize_order_payment: {
-        Args: {
-          p_order_id: string;
-          p_provider_order_id: string;
-          p_provider_payment_id: string;
-          p_amount_paise: number;
-          p_currency: string;
-        };
-        Returns: Json;
-      };
-      mark_order_payment_failed: {
-        Args: {
-          p_order_id: string;
-          p_provider_order_id: string | null;
-          p_reason?: string;
-        };
-        Returns: Json;
-      };
-      release_expired_reservations: {
-        Args: Record<string, never>;
-        Returns: Json;
-      };
-      cancel_order_and_restore_inventory: {
-        Args: {
-          p_order_id: string;
-          p_changed_by?: string | null;
-          p_note?: string | null;
-        };
-        Returns: Json;
-      };
-      save_admin_product: {
-        Args: {
-          p_product_id: string | null;
-          p_category_id: string | null;
-          p_name: string;
-          p_slug: string;
-          p_description: string;
-          p_price_paise: number;
-          p_compare_at_price_paise: number | null;
-          p_is_active: boolean;
-          p_is_featured: boolean;
-          p_images: Json;
-          p_variants: Json;
-        };
-        Returns: Json;
-      };
-    };
+    Functions: Record<string, never>;
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ContentSkeleton } from "@/components/ui/Skeleton";
+import { connection } from "next/server";
+import { CheckoutSkeleton } from "@/components/ui/Skeleton";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CheckoutForm } from "@/components/storefront/CheckoutForm";
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 async function CheckoutLoader() {
+  await connection();
   const user = await getAuthenticatedUser();
   let fullName = "";
   let phone = "";
@@ -49,11 +51,7 @@ export default function CheckoutPage() {
         </h1>
       </div>
 
-      <Suspense
-        fallback={
-          <ContentSkeleton label="Loading checkout" />
-        }
-      >
+      <Suspense fallback={<CheckoutSkeleton />}>
         <CheckoutLoader />
       </Suspense>
     </div>

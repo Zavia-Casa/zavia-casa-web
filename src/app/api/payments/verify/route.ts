@@ -6,6 +6,7 @@ import {
   verifyRazorpayPaymentSignature,
 } from "@/lib/razorpay";
 import { processEmailOutboxBatch } from "@/lib/brevo";
+import { finalizeOrderPayment } from "@/lib/orders/operations";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   AppError,
@@ -73,20 +74,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: finalizeRaw, error: finalizeError } = await admin.rpc(
-      "finalize_order_payment",
-      {
-        p_order_id: paymentRow.order_id,
-        p_provider_order_id: parsed.razorpay_order_id,
-        p_provider_payment_id: parsed.razorpay_payment_id,
-        p_amount_paise: rzpPayment.amount,
-        p_currency: rzpPayment.currency,
-      }
-    );
-
-    if (finalizeError || !finalizeRaw) {
-      throw new AppError("PAYMENT_ERROR", "Unable to finalize order.", 500);
-    }
+    const finalizeRaw = await finalizeOrderPayment(admin, {
+      orderId: paymentRow.order_id,
+      providerOrderId: parsed.razorpay_order_id,
+      providerPaymentId: parsed.razorpay_payment_id,
+      amountPaise: rzpPayment.amount,
+      currency: rzpPayment.currency,
+    });
 
     // Best-effort immediate dispatch of queued order confirmation email via Brevo
     if (process.env.BREVO_API_KEY && process.env.BREVO_SENDER_EMAIL) {

@@ -44,19 +44,21 @@ async function CollectionContent({
   return (
     <>
       <div className="relative overflow-hidden rounded-[8px] border border-border bg-[#EFE7DD] min-h-[200px] sm:min-h-[250px] flex items-center mb-8 sm:mb-10">
-        <div className="absolute inset-0">
-          <Image
-            src={collection.image_url || "/images/banner-new-arrivals.jpg"}
-            alt={collection.name}
-            fill
-            sizes="(max-width: 768px) 100vw, 1320px"
-            className="object-cover object-right"
-          />
-          <div
-            className="absolute inset-0 bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/92 via-50% to-transparent"
-            aria-hidden="true"
-          />
-        </div>
+        {collection.image_url && (
+          <div className="absolute inset-0">
+            <Image
+              src={collection.image_url}
+              alt={collection.name}
+              fill
+              sizes="(max-width: 768px) 100vw, 1320px"
+              className="object-cover object-right"
+            />
+            <div
+              className="absolute inset-0 bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/92 via-50% to-transparent"
+              aria-hidden="true"
+            />
+          </div>
+        )}
         <div className="relative z-10 px-6 py-8 sm:px-10 max-w-lg">
           {collection.subtitle && (
             <p className="text-[11px] uppercase tracking-[0.2em] text-muted">

@@ -128,6 +128,44 @@ export function generateVariantSku(
 }
 
 /**
+ * Validates that a product image URL is a trusted HTTPS Supabase Storage URL,
+ * a trusted HTTPS Cloudinary URL, or an existing relative /images/ path.
+ */
+export function isTrustedProductImageUrl(
+  rawUrl: string,
+  options?: { expectedSupabaseUrl?: string; expectedCloudName?: string }
+): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+
+  // Allow existing local seeded /images/* assets
+  if (trimmed.startsWith("/images/") && !trimmed.includes("..")) {
+    return true;
+  }
+
+  // Allow Supabase Storage public object URLs
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:") {
+      if (
+        parsed.pathname.includes("/storage/v1/object/public/") &&
+        parsed.hostname.endsWith(".supabase.co")
+      ) {
+        if (options?.expectedSupabaseUrl) {
+          const expectedHost = new URL(options.expectedSupabaseUrl).hostname;
+          if (parsed.hostname !== expectedHost) return false;
+        }
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+
+  return isTrustedCloudinaryUrl(trimmed, options?.expectedCloudName);
+}
+
+/**
  * Validates that a product image URL is a trusted HTTPS Cloudinary URL
  * (or matches the configured cloud name when provided).
  */
