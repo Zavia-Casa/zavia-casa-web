@@ -5,29 +5,50 @@ import {
   NewArrivalsBanner,
   DualPromoBanners,
 } from "@/components/storefront/PromoBanners";
-import { InstagramGallery } from "@/components/storefront/InstagramGallery";
+import { BestSellingSection } from "@/components/storefront/BestSellingSection";
+import { AllProductsSection } from "@/components/storefront/AllProductsSection";
 import { NewsletterSection } from "@/components/storefront/NewsletterSection";
 import { Reveal } from "@/components/ui/Reveal";
-import { CategorySectionSkeleton } from "@/components/ui/Skeleton";
+import {
+  AllProductsSectionSkeleton,
+  BestSellingSectionSkeleton,
+  CategorySectionSkeleton,
+  DualPromoBannersSkeleton,
+  HeroSectionSkeleton,
+  NewArrivalsSectionSkeleton,
+} from "@/components/ui/Skeleton";
 
 export default function HomePage() {
   return (
     <>
-      <HeroSection />
+      <Suspense fallback={<HeroSectionSkeleton />}>
+        <HeroSection />
+      </Suspense>
       <Suspense fallback={<CategorySectionSkeleton />}>
         <Reveal>
           <CategorySection />
         </Reveal>
       </Suspense>
-      <Reveal>
-        <NewArrivalsBanner />
-      </Reveal>
-      <Reveal>
-        <DualPromoBanners />
-      </Reveal>
-      <Reveal>
-        <InstagramGallery />
-      </Reveal>
+      <Suspense fallback={<NewArrivalsSectionSkeleton />}>
+        <Reveal>
+          <NewArrivalsBanner />
+        </Reveal>
+      </Suspense>
+      <Suspense fallback={<BestSellingSectionSkeleton />}>
+        <Reveal>
+          <BestSellingSection />
+        </Reveal>
+      </Suspense>
+      <Suspense fallback={<DualPromoBannersSkeleton />}>
+        <Reveal>
+          <DualPromoBanners />
+        </Reveal>
+      </Suspense>
+      <Suspense fallback={<AllProductsSectionSkeleton />}>
+        <Reveal>
+          <AllProductsSection />
+        </Reveal>
+      </Suspense>
       <Reveal>
         <NewsletterSection />
       </Reveal>

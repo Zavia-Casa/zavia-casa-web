@@ -256,3 +256,23 @@ h1, h2, h3, h4, .font-serif {
     scrollbar-color: var(--zc-taupe) var(--zc-ivory);
   }
 }
+
+/* Desktop auto-slide (right-to-left) for Shop by Category — pauses on hover */
+@keyframes zc-category-slide-rtl {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.zc-category-marquee {
+  animation: zc-category-slide-rtl 28s linear infinite;
+  animation-play-state: running;
+  will-change: transform;
+}
+
+.zc-category-marquee-wrapper:hover .zc-category-marquee {
+  animation-play-state: paused;
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Home, ShoppingBag, LayoutGrid, User, ShoppingCart } from "lucide-react";
 import { useCart } from "@/components/storefront/CartProvider";
 import { useAuthModal } from "@/components/storefront/AuthModalProvider";
@@ -17,8 +17,13 @@ const NAV_ITEMS = [
 
 export function MobileBottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const { cartCount } = useCart();
   const { isAuthenticated, openAuthModal } = useAuthModal();
+
+  if (pathname.startsWith("/products/")) {
+    return null;
+  }
 
   return (
     <nav
@@ -33,38 +38,57 @@ export function MobileBottomNav() {
               ? pathname === "/"
               : pathname.startsWith(item.href);
 
-          const isAccountGuest = item.href === "/account" && !isAuthenticated;
+          const isAccountItem = item.href === "/account";
 
-          return (
-            <li key={item.label} className="h-full">
-              {isAccountGuest ? (
+          if (isAccountItem) {
+            return (
+              <li key={item.label} className="h-full">
                 <button
                   type="button"
-                  onClick={() => openAuthModal("login")}
-                  className="flex w-full flex-col items-center justify-center h-full gap-1 text-[11px] text-muted hover:text-foreground transition-colors"
-                >
-                  <Icon className="h-[19px] w-[19px]" strokeWidth={1.6} />
-                  <span>{item.label}</span>
-                </button>
-              ) : (
-                <Link
-                  href={item.href}
+                  onClick={() => {
+                    if (isAuthenticated) {
+                      router.push("/account");
+                    } else {
+                      openAuthModal("login");
+                    }
+                  }}
                   className={cn(
-                    "flex flex-col items-center justify-center h-full gap-1 text-[11px] transition-colors",
-                    isActive ? "text-chocolate font-medium" : "text-muted hover:text-foreground"
+                    "flex flex-col items-center justify-center w-full h-full gap-1 text-[11px] transition-colors",
+                    isActive && isAuthenticated
+                      ? "text-chocolate font-medium"
+                      : "text-muted hover:text-foreground"
                   )}
                 >
                   <span className="relative">
                     <Icon className="h-[19px] w-[19px]" strokeWidth={1.6} />
-                    {item.showBadge && (
-                      <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-chocolate text-cream-light text-[10px] font-medium flex items-center justify-center leading-none">
-                        {cartCount}
-                      </span>
-                    )}
                   </span>
                   <span>{item.label}</span>
-                </Link>
-              )}
+                </button>
+              </li>
+            );
+          }
+
+          return (
+            <li key={item.label} className="h-full">
+              <Link
+                href={item.href}
+                className={cn(
+                  "flex flex-col items-center justify-center h-full gap-1 text-[11px] transition-colors",
+                  isActive
+                    ? "text-chocolate font-medium"
+                    : "text-muted hover:text-foreground"
+                )}
+              >
+                <span className="relative">
+                  <Icon className="h-[19px] w-[19px]" strokeWidth={1.6} />
+                  {item.showBadge && (
+                    <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-chocolate text-cream-light text-[10px] font-medium flex items-center justify-center leading-none">
+                      {cartCount}
+                    </span>
+                  )}
+                </span>
+                <span>{item.label}</span>
+              </Link>
             </li>
           );
         })}

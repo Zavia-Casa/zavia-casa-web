@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { User } from "@supabase/supabase-js";
@@ -6,9 +7,9 @@ import { AuthenticationError, AuthorizationError } from "@/lib/errors";
 
 /**
  * Returns the currently authenticated Supabase user (verified via auth.getUser()),
- * or null if not signed in or Supabase is not yet configured.
+ * memoized per server request via React.cache() to prevent duplicate auth roundtrips.
  */
-export async function getAuthenticatedUser(): Promise<User | null> {
+export const getAuthenticatedUser = cache(async (): Promise<User | null> => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey || !/^https?:\/\//.test(url)) {
@@ -26,7 +27,7 @@ export async function getAuthenticatedUser(): Promise<User | null> {
   }
 
   return user;
-}
+});
 
 /**
  * Requires an authenticated user; throws AuthenticationError otherwise.
@@ -41,18 +42,13 @@ export async function requireAuthenticatedUser(): Promise<User> {
 
 /**
  * Checks whether the current authenticated user is registered in public.admin_users.
- * Never trusts user_metadata or client-side role claims.
+ * Memoized per server request via React.cache(); never trusts user_metadata or client claims.
  */
-export async function isAdminUser(userId?: string): Promise<boolean> {
+export const isAdminUser = cache(async (userId?: string): Promise<boolean> => {
   const supabase = await createClient();
   const targetUserId = userId ?? (await getAuthenticatedUser())?.id;
   if (!targetUserId) {
     return false;
-  }
-
-  const { data: rpcResult, error: rpcError } = await supabase.rpc("is_admin");
-  if (!rpcError && typeof rpcResult === "boolean") {
-    return rpcResult;
   }
 
   const { data, error } = await supabase
@@ -66,7 +62,7 @@ export async function isAdminUser(userId?: string): Promise<boolean> {
   }
 
   return true;
-}
+});
 
 /**
  * Enforces server-side admin authorization via public.admin_users.
@@ -82,7 +78,7 @@ export async function requireAdminUser(): Promise<User> {
 
 /**
  * Server-Component page guard for /admin/* routes.
- * Redirects unauthenticated users to /login instead of throwing during parallel SSR.
+ * Redirects unauthenticated users to /admin/login instead of throwing during parallel SSR.
  */
 export async function requireAdminPage(): Promise<User> {
   await connection();

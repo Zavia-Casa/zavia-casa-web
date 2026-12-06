@@ -13,6 +13,49 @@ const shippingConfigSchema = z.object({
   standardShippingPaise: nonNegativeIntSchema,
 });
 
+const heroBannerSlideSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    titleLines: z
+      .array(z.string().trim().min(1).max(120))
+      .max(4, "Headline can have at most 4 lines."),
+    subtitle: z.string().trim().max(300),
+    ctaLabel: z.string().trim().max(60),
+    ctaHref: z
+      .string()
+      .trim()
+      .max(200)
+      .refine(
+        (val) =>
+          val === "" ||
+          (val.startsWith("/") && !val.startsWith("//")) ||
+          val.startsWith("https://"),
+        "CTA link must be a relative path (e.g. /shop) or an HTTPS URL."
+      ),
+    imageUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(
+        (val) =>
+          val === "" ||
+          (val.startsWith("/") && !val.startsWith("//")) ||
+          val.startsWith("https://"),
+        "Image URL must be a relative path or an HTTPS URL."
+      ),
+    imageAlt: z.string().trim().max(200),
+  })
+  .refine(
+    (slide) => slide.titleLines.length > 0 || slide.imageUrl.length > 0,
+    "Each banner must have at least a headline or an image."
+  );
+
+const heroBannersSchema = z.object({
+  slides: z
+    .array(heroBannerSlideSchema)
+    .max(3, "You can configure at most 3 hero banners."),
+});
+
 export async function updateShippingConfigAction(input: {
   freeShippingThresholdPaise: number;
   standardShippingPaise: number;
@@ -41,6 +84,165 @@ export async function updateShippingConfigAction(input: {
     revalidatePath("/admin/settings");
     revalidatePath("/checkout");
     revalidatePath("/cart");
+    return actionSuccess(undefined);
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+export async function updateHeroBannersAction(input: {
+  slides: {
+    id: string;
+    titleLines: string[];
+    subtitle: string;
+    ctaLabel: string;
+    ctaHref: string;
+    imageUrl: string;
+    imageAlt: string;
+  }[];
+}): Promise<ActionResult<void>> {
+  try {
+    const adminUser = await requireAdminUser();
+    const parsed = parseWithSchema(heroBannersSchema, input);
+    const admin = createAdminClient();
+
+    const serializedSlides = parsed.slides.map((slide) => ({
+      id: slide.id,
+      title_lines: slide.titleLines,
+      subtitle: slide.subtitle,
+      cta_label: slide.ctaLabel,
+      cta_href: slide.ctaHref,
+      image_url: slide.imageUrl || null,
+      image_alt: slide.imageAlt,
+    }));
+
+    const { error } = await admin.from("site_settings").upsert(
+      {
+        key: "hero_banner",
+        value: {
+          slides: serializedSlides,
+        },
+        updated_by: adminUser.id,
+      },
+      { onConflict: "key" }
+    );
+
+    if (error) {
+      throw new ValidationError("Unable to save hero banners.");
+    }
+
+    revalidatePath("/");
+    revalidatePath("/admin/banners");
+    return actionSuccess(undefined);
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+const dualPromoItemSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    titleLines: z
+      .array(z.string().trim().min(1).max(80))
+      .max(3, "Headline can have at most 3 lines."),
+    subtitle: z.string().trim().max(240),
+    badge: z.string().trim().max(60),
+    ctaLabel: z.string().trim().max(60),
+    ctaHref: z
+      .string()
+      .trim()
+      .max(200)
+      .refine(
+        (val) =>
+          val === "" ||
+          (val.startsWith("/") && !val.startsWith("//")) ||
+          val.startsWith("https://"),
+        "CTA link must be a relative path (e.g. /collections/summer-essentials) or an HTTPS URL."
+      ),
+    imageUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(
+        (val) =>
+          val === "" ||
+          (val.startsWith("/") && !val.startsWith("//")) ||
+          val.startsWith("https://"),
+        "Image URL must be a relative path or an HTTPS URL."
+      ),
+    imageAlt: z.string().trim().max(200),
+  })
+  .refine(
+    (item) => item.titleLines.length > 0 || item.imageUrl.length > 0,
+    "Each promo banner must have at least a headline or an image."
+  );
+
+const dualPromoBannersSchema = z.object({
+  dual: z
+    .array(dualPromoItemSchema)
+    .max(2, "Promotional section supports at most 2 banners."),
+});
+
+export async function updateDualPromoBannersAction(input: {
+  dual: {
+    id: string;
+    titleLines: string[];
+    subtitle: string;
+    badge: string;
+    ctaLabel: string;
+    ctaHref: string;
+    imageUrl: string;
+    imageAlt: string;
+  }[];
+}): Promise<ActionResult<void>> {
+  try {
+    const adminUser = await requireAdminUser();
+    const parsed = parseWithSchema(dualPromoBannersSchema, input);
+    const admin = createAdminClient();
+
+    // Preserve existing featured banner config when updating dual banners
+    const { data: existingRow } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "promo_banners")
+      .maybeSingle();
+
+    const existingValue =
+      existingRow?.value &&
+      typeof existingRow.value === "object" &&
+      !Array.isArray(existingRow.value)
+        ? (existingRow.value as Record<string, unknown>)
+        : {};
+
+    const serializedDual = parsed.dual.map((item) => ({
+      id: item.id,
+      title_lines: item.titleLines,
+      subtitle: item.subtitle,
+      badge: item.badge || null,
+      cta_label: item.ctaLabel,
+      cta_href: item.ctaHref,
+      image_url: item.imageUrl || null,
+      image_alt: item.imageAlt,
+    }));
+
+    const { error } = await admin.from("site_settings").upsert(
+      {
+        key: "promo_banners",
+        value: {
+          ...existingValue,
+          dual: serializedDual,
+        },
+        updated_by: adminUser.id,
+      },
+      { onConflict: "key" }
+    );
+
+    if (error) {
+      throw new ValidationError("Unable to save promotional banners.");
+    }
+
+    revalidatePath("/");
+    revalidatePath("/admin/banners");
     return actionSuccess(undefined);
   } catch (error) {
     return actionError(error);

@@ -29,16 +29,22 @@ export function ProductCard({ product }: ProductCardProps) {
       <div className="relative aspect-[4/4.6] w-full overflow-hidden bg-ivory">
         <Link
           href={`/products/${product.slug}`}
-          className="block h-full w-full"
+          className="relative block h-full w-full"
           aria-label={`View ${product.name}`}
         >
-          <Image
-            src={primaryImage}
-            alt={altText}
-            fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
-          />
+          {primaryImage ? (
+            <Image
+              src={primaryImage}
+              alt={altText}
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className="object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center px-4 text-center text-xs text-muted">
+              No image available
+            </div>
+          )}
         </Link>
 
         {hasDiscount && (

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requireAdminUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -20,7 +20,7 @@ import {
   uuidSchema,
 } from "@/lib/validations/common";
 import {
-  isTrustedCloudinaryUrl,
+  isTrustedProductImageUrl,
   MAX_PRODUCT_IMAGES,
   MAX_VARIANT_IMAGES,
 } from "@/lib/admin/product-utils";
@@ -34,43 +34,6 @@ const categorySchema = z.object({
   imageUrl: z.string().trim().max(500).optional(),
   displayOrder: nonNegativeIntSchema.default(0),
   isActive: z.boolean().default(true),
-});
-
-const productSchema = z.object({
-  id: uuidSchema.optional(),
-  categoryId: uuidSchema.nullable().optional(),
-  name: sanitizedString(2, 150),
-  slug: slugSchema,
-  description: z.string().trim().max(3000).default(""),
-  pricePaise: nonNegativeIntSchema,
-  compareAtPricePaise: nonNegativeIntSchema.nullable().optional(),
-  isActive: z.boolean().default(true),
-  isFeatured: z.boolean().default(false),
-});
-
-const variantSchema = z.object({
-  productId: uuidSchema,
-  sku: sanitizedString(2, 60),
-  size: sanitizedString(1, 30),
-  color: sanitizedString(1, 50),
-  stockQuantity: nonNegativeIntSchema,
-  isActive: z.boolean().default(true),
-});
-
-const updateStockSchema = z.object({
-  variantId: uuidSchema,
-  stockQuantity: nonNegativeIntSchema.max(
-    2_147_483_647,
-    "Stock quantity is too large."
-  ),
-  isActive: z.boolean().optional(),
-});
-
-const addProductImageSchema = z.object({
-  productId: uuidSchema,
-  cloudinaryUrl: z.string().url("Must be a valid image URL"),
-  altText: z.string().trim().max(200).default(""),
-  displayOrder: nonNegativeIntSchema.default(0),
 });
 
 export async function upsertCategoryAction(
@@ -95,8 +58,10 @@ export async function upsertCategoryAction(
         .eq("id", parsed.id);
 
       if (error) throw new ValidationError("Unable to update category.");
+      updateTag("catalog");
       revalidatePath("/admin/categories");
       revalidatePath("/shop");
+      revalidatePath("/");
       return actionSuccess({ id: parsed.id });
     }
 
@@ -117,75 +82,34 @@ export async function upsertCategoryAction(
       throw new ValidationError("Unable to create category (slug may already exist).");
     }
 
+    updateTag("catalog");
     revalidatePath("/admin/categories");
     revalidatePath("/shop");
+    revalidatePath("/");
     return actionSuccess({ id: data.id });
   } catch (error) {
     return actionError(error);
   }
 }
 
-export async function upsertProductAction(
-  input: z.infer<typeof productSchema>
-): Promise<ActionResult<{ id: string }>> {
+export async function deleteCategoryAction(
+  categoryId: string
+): Promise<ActionResult<void>> {
   try {
     await requireAdminUser();
-    const parsed = parseWithSchema(productSchema, input);
+    const id = parseWithSchema(uuidSchema, categoryId);
     const admin = createAdminClient();
 
-    if (
-      parsed.compareAtPricePaise !== null &&
-      parsed.compareAtPricePaise !== undefined &&
-      parsed.compareAtPricePaise < parsed.pricePaise
-    ) {
-      throw new ValidationError(
-        "Compare-at price must be greater than or equal to the selling price."
-      );
+    const { error } = await admin.from("categories").delete().eq("id", id);
+    if (error) {
+      throw new ValidationError("Unable to delete category.");
     }
 
-    if (parsed.id) {
-      const { error } = await admin
-        .from("products")
-        .update({
-          category_id: parsed.categoryId ?? null,
-          name: parsed.name,
-          slug: parsed.slug,
-          description: parsed.description,
-          price_paise: parsed.pricePaise,
-          compare_at_price_paise: parsed.compareAtPricePaise ?? null,
-          is_active: parsed.isActive,
-          is_featured: parsed.isFeatured,
-        })
-        .eq("id", parsed.id);
-
-      if (error) throw new ValidationError("Unable to update product.");
-      revalidatePath("/admin/products");
-      revalidatePath("/shop");
-      return actionSuccess({ id: parsed.id });
-    }
-
-    const { data, error } = await admin
-      .from("products")
-      .insert({
-        category_id: parsed.categoryId ?? null,
-        name: parsed.name,
-        slug: parsed.slug,
-        description: parsed.description,
-        price_paise: parsed.pricePaise,
-        compare_at_price_paise: parsed.compareAtPricePaise ?? null,
-        is_active: parsed.isActive,
-        is_featured: parsed.isFeatured,
-      })
-      .select("id")
-      .single();
-
-    if (error || !data) {
-      throw new ValidationError("Unable to create product (slug may already exist).");
-    }
-
-    revalidatePath("/admin/products");
+    updateTag("catalog");
+    revalidatePath("/admin/categories");
     revalidatePath("/shop");
-    return actionSuccess({ id: data.id });
+    revalidatePath("/");
+    return actionSuccess(undefined);
   } catch (error) {
     return actionError(error);
   }
@@ -219,8 +143,10 @@ export async function safeDeleteProductAction(
       throw new NotFoundError("Product not found or unable to delete.");
     }
 
+    updateTag("catalog");
     revalidatePath("/admin/products");
     revalidatePath("/shop");
+    revalidatePath("/");
     return actionSuccess({ deleted: true });
   } catch (error) {
     return actionError(error);
@@ -241,146 +167,10 @@ export async function archiveProductAction(
       .update({ is_active: isActive })
       .eq("id", cleanId);
 
+    updateTag("catalog");
     revalidatePath("/admin/products");
     revalidatePath("/shop");
-    return actionSuccess(undefined);
-  } catch (error) {
-    return actionError(error);
-  }
-}
-
-export async function addProductVariantAction(
-  input: z.infer<typeof variantSchema>
-): Promise<ActionResult<{ id: string }>> {
-  try {
-    await requireAdminUser();
-    const parsed = parseWithSchema(variantSchema, input);
-    const admin = createAdminClient();
-
-    const { data, error } = await admin
-      .from("product_variants")
-      .insert({
-        product_id: parsed.productId,
-        sku: parsed.sku,
-        size: parsed.size,
-        color: parsed.color,
-        stock_quantity: parsed.stockQuantity,
-        is_active: parsed.isActive,
-      })
-      .select("id")
-      .single();
-
-    if (error || !data) {
-      throw new ValidationError("Unable to add variant (SKU or size/color may already exist).");
-    }
-
-    revalidatePath("/admin/products");
-    revalidatePath("/admin/inventory");
-    return actionSuccess({ id: data.id });
-  } catch (error) {
-    return actionError(error);
-  }
-}
-
-export async function updateVariantStockAction(
-  input: z.infer<typeof updateStockSchema>
-): Promise<ActionResult<{ id: string; stockQuantity: number }>> {
-  try {
-    await requireAdminUser();
-    const parsed = parseWithSchema(updateStockSchema, input);
-    const admin = createAdminClient();
-
-    const updatePayload: { stock_quantity: number; is_active?: boolean } = {
-      stock_quantity: parsed.stockQuantity,
-    };
-    if (parsed.isActive !== undefined) {
-      updatePayload.is_active = parsed.isActive;
-    }
-
-    const { data, error } = await admin
-      .from("product_variants")
-      .update(updatePayload)
-      .eq("id", parsed.variantId)
-      .select("id, stock_quantity")
-      .maybeSingle();
-
-    if (error) {
-      throw new ValidationError("Unable to update variant inventory.");
-    }
-    if (!data) {
-      throw new NotFoundError("Variant not found.");
-    }
-
-    revalidatePath("/admin/inventory");
-    revalidatePath("/admin/products");
-    return actionSuccess({ id: data.id, stockQuantity: data.stock_quantity });
-  } catch (error) {
-    return actionError(error);
-  }
-}
-
-export async function addProductImageAction(
-  input: z.infer<typeof addProductImageSchema>
-): Promise<ActionResult<{ id: string }>> {
-  try {
-    await requireAdminUser();
-    const parsed = parseWithSchema(addProductImageSchema, input);
-    const admin = createAdminClient();
-
-    const { data, error } = await admin
-      .from("product_images")
-      .insert({
-        product_id: parsed.productId,
-        cloudinary_url: parsed.cloudinaryUrl,
-        alt_text: parsed.altText,
-        display_order: parsed.displayOrder,
-      })
-      .select("id")
-      .single();
-
-    if (error || !data) {
-      throw new ValidationError("Unable to attach product image.");
-    }
-
-    revalidatePath("/admin/products");
-    return actionSuccess({ id: data.id });
-  } catch (error) {
-    return actionError(error);
-  }
-}
-
-export async function updateProductImageOrderAction(
-  imageId: string,
-  displayOrder: number
-): Promise<ActionResult<void>> {
-  try {
-    await requireAdminUser();
-    const cleanId = parseWithSchema(uuidSchema, imageId);
-    const cleanOrder = parseWithSchema(nonNegativeIntSchema, displayOrder);
-    const admin = createAdminClient();
-
-    await admin
-      .from("product_images")
-      .update({ display_order: cleanOrder })
-      .eq("id", cleanId);
-
-    revalidatePath("/admin/products");
-    return actionSuccess(undefined);
-  } catch (error) {
-    return actionError(error);
-  }
-}
-
-export async function deleteProductImageAction(
-  imageId: string
-): Promise<ActionResult<void>> {
-  try {
-    await requireAdminUser();
-    const cleanId = parseWithSchema(uuidSchema, imageId);
-    const admin = createAdminClient();
-
-    await admin.from("product_images").delete().eq("id", cleanId);
-    revalidatePath("/admin/products");
+    revalidatePath("/");
     return actionSuccess(undefined);
   } catch (error) {
     return actionError(error);
@@ -389,9 +179,14 @@ export async function deleteProductImageAction(
 
 const completeImageSchema = z.object({
   id: uuidSchema.optional(),
-  cloudinaryUrl: z.string().trim().url("Must be a valid image URL"),
+  cloudinaryUrl: z.string().trim().min(1, "Must be a valid image URL").max(600),
   altText: z.string().trim().max(200).default(""),
   displayOrder: nonNegativeIntSchema,
+});
+
+const completeFeatureSchema = z.object({
+  featureKey: sanitizedString(1, 100),
+  featureValue: sanitizedString(1, 300),
 });
 
 const completeVariantSchema = z.object({
@@ -400,6 +195,8 @@ const completeVariantSchema = z.object({
   size: sanitizedString(1, 30),
   color: sanitizedString(1, 50),
   stockQuantity: nonNegativeIntSchema,
+  pricePaise: positiveIntSchema.nullable().optional(),
+  compareAtPricePaise: nonNegativeIntSchema.nullable().optional(),
   isActive: z.boolean().default(true),
   images: z
     .array(completeImageSchema)
@@ -409,6 +206,7 @@ const completeVariantSchema = z.object({
 
 const saveAdminProductSchema = z.object({
   id: uuidSchema.optional(),
+  productType: z.enum(["single", "variants"]).default("single"),
   categoryId: uuidSchema.nullable().optional(),
   name: sanitizedString(2, 150),
   slug: slugSchema,
@@ -421,6 +219,7 @@ const saveAdminProductSchema = z.object({
     .array(completeImageSchema)
     .max(MAX_PRODUCT_IMAGES, `Maximum ${MAX_PRODUCT_IMAGES} product images allowed.`)
     .default([]),
+  features: z.array(completeFeatureSchema).default([]),
   variants: z
     .array(completeVariantSchema)
     .min(1, "At least one SKU / variant is required.")
@@ -463,11 +262,14 @@ export async function saveAdminProductAction(
       );
     }
 
-    // Validate Cloudinary URLs on the server (general + variant images)
-    const expectedCloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim() || undefined;
+    // Validate image URLs on the server (Supabase Storage, Cloudinary, or existing /images/*)
+    const imageValidationOptions = {
+      expectedSupabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || undefined,
+      expectedCloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim() || undefined,
+    };
     for (let i = 0; i < parsed.images.length; i++) {
       const img = parsed.images[i];
-      if (!isTrustedCloudinaryUrl(img.cloudinaryUrl, expectedCloudName)) {
+      if (!isTrustedProductImageUrl(img.cloudinaryUrl, imageValidationOptions)) {
         throw new ValidationError(
           "One or more product image URLs are not valid.",
           {
@@ -481,7 +283,7 @@ export async function saveAdminProductAction(
     for (let vIdx = 0; vIdx < parsed.variants.length; vIdx++) {
       const vImages = parsed.variants[vIdx].images;
       for (let i = 0; i < vImages.length; i++) {
-        if (!isTrustedCloudinaryUrl(vImages[i].cloudinaryUrl, expectedCloudName)) {
+        if (!isTrustedProductImageUrl(vImages[i].cloudinaryUrl, imageValidationOptions)) {
           throw new ValidationError(
             "One or more variant image URLs are not valid.",
             {
@@ -521,101 +323,552 @@ export async function saveAdminProductAction(
       seenPairs.add(pairKey);
     }
 
-    const pImages = parsed.images.map((img, idx) => ({
-      ...(img.id ? { id: img.id } : {}),
-      cloudinary_url: img.cloudinaryUrl,
-      alt_text: img.altText || parsed.name,
-      display_order: idx,
-    }));
+    // 1. Check slug uniqueness + load sizes/colors maps in parallel
+    const [{ data: existingSlugRow }, { data: sizeRows }, { data: colorRows }] =
+      await Promise.all([
+        admin
+          .from("products")
+          .select("id")
+          .eq("slug", parsed.slug)
+          .maybeSingle(),
+        admin.from("sizes").select("id, name"),
+        admin.from("colors").select("id, name"),
+      ]);
 
-    const pVariants = parsed.variants.map((v) => ({
-      ...(v.id ? { id: v.id } : {}),
-      sku: v.sku.trim(),
-      size: v.size.trim(),
-      color: v.color.trim(),
-      stock_quantity: v.stockQuantity,
-      is_active: v.isActive,
-      images: v.images.map((img, idx) => ({
-        ...(img.id ? { id: img.id } : {}),
-        cloudinary_url: img.cloudinaryUrl,
-        alt_text: img.altText || `${parsed.name} - ${v.color} ${v.size}`,
-        display_order: idx,
-      })),
-    }));
+    if (existingSlugRow && existingSlugRow.id !== parsed.id) {
+      throw new ValidationError("A product with this slug already exists.", {
+        slug: ["This slug is already in use. Please choose another."],
+      });
+    }
 
-    const { data: saveRaw, error: saveErr } = await admin.rpc(
-      "save_admin_product",
-      {
-        p_product_id: parsed.id ?? null,
-        p_category_id: parsed.categoryId,
-        p_name: parsed.name,
-        p_slug: parsed.slug,
-        p_description: parsed.description,
-        p_price_paise: parsed.pricePaise,
-        p_compare_at_price_paise:
-          parsed.compareAtPricePaise && parsed.compareAtPricePaise > 0
-            ? parsed.compareAtPricePaise
-            : null,
-        p_is_active: parsed.isActive,
-        p_is_featured: parsed.isFeatured,
-        p_images: pImages,
-        p_variants: pVariants,
-      }
+    const sizeIdByName = new Map(
+      (sizeRows ?? []).map((s) => [s.name.trim().toLowerCase(), s.id])
+    );
+    const colorIdByName = new Map(
+      (colorRows ?? []).map((c) => [c.name.trim().toLowerCase(), c.id])
     );
 
-    if (saveErr || !saveRaw || typeof saveRaw !== "object") {
-      if (saveErr?.code === "P0002") {
-        throw new NotFoundError(saveErr.message || "Product not found.");
+    const compareAtPaise =
+      parsed.compareAtPricePaise && parsed.compareAtPricePaise > 0
+        ? parsed.compareAtPricePaise
+        : null;
+
+    // 2. Upsert product
+    let savedProductId: string;
+    let previousSlug: string | null = null;
+
+    if (parsed.id) {
+      const { data: prevProd } = await admin
+        .from("products")
+        .select("id, slug")
+        .eq("id", parsed.id)
+        .maybeSingle();
+
+      if (!prevProd) {
+        throw new NotFoundError("Product not found.");
       }
-      if (saveErr?.code === "23505") {
-        const msg = saveErr.message || "";
-        const skuMatch = msg.match(/^SKU "([^"]+)"/i);
-        if (skuMatch) {
-          const dupIdx = parsed.variants.findIndex(
-            (v) => v.sku.trim().toLowerCase() === skuMatch[1].toLowerCase()
-          );
-          if (dupIdx >= 0) {
-            throw new ValidationError(
-              `SKU "${parsed.variants[dupIdx].sku}" is already assigned to another variant.`,
-              {
-                [`variants.${dupIdx}.sku`]: [
-                  `SKU "${parsed.variants[dupIdx].sku}" is already in use.`,
-                ],
-              }
-            );
-          }
-          throw new ValidationError(msg);
-        }
-        if (msg.toLowerCase().includes("slug")) {
-          throw new ValidationError("A product with this slug already exists.", {
-            slug: ["This slug is already in use. Please choose another."],
-          });
-        }
+      previousSlug = prevProd.slug;
+
+      const { error: updateErr } = await admin
+        .from("products")
+        .update({
+          category_id: parsed.categoryId,
+          name: parsed.name,
+          slug: parsed.slug,
+          description: parsed.description,
+          price_paise: parsed.pricePaise,
+          compare_at_price_paise: compareAtPaise,
+          is_active: parsed.isActive,
+          is_featured: parsed.isFeatured,
+          product_type: parsed.productType,
+        })
+        .eq("id", parsed.id);
+
+      if (updateErr) {
         throw new ValidationError(
-          "Duplicate SKU, slug, or size/color combination detected."
+          updateErr.message || "Unable to update product."
         );
       }
-      throw new ValidationError(
-        saveErr?.message || "Unable to save product. Please verify all fields."
+      savedProductId = parsed.id;
+    } else {
+      const { data: insertedProd, error: insertErr } = await admin
+        .from("products")
+        .insert({
+          category_id: parsed.categoryId,
+          name: parsed.name,
+          slug: parsed.slug,
+          description: parsed.description,
+          price_paise: parsed.pricePaise,
+          compare_at_price_paise: compareAtPaise,
+          is_active: parsed.isActive,
+          is_featured: parsed.isFeatured,
+          product_type: parsed.productType,
+        })
+        .select("id")
+        .single();
+
+      if (insertErr || !insertedProd) {
+        throw new ValidationError(
+          insertErr?.message || "Unable to create product."
+        );
+      }
+      savedProductId = insertedProd.id;
+    }
+
+    // 3. Sync general product images (variant_id IS NULL) + product features in parallel
+    await Promise.all([
+      admin
+        .from("product_images")
+        .delete()
+        .eq("product_id", savedProductId)
+        .is("variant_id", null),
+      admin.from("product_features").delete().eq("product_id", savedProductId),
+    ]);
+
+    await Promise.all([
+      parsed.images.length > 0
+        ? admin.from("product_images").insert(
+            parsed.images.map((img, idx) => ({
+              product_id: savedProductId,
+              variant_id: null,
+              cloudinary_url: img.cloudinaryUrl,
+              alt_text: img.altText || parsed.name,
+              display_order: idx,
+            }))
+          )
+        : Promise.resolve(),
+      parsed.features.length > 0
+        ? admin.from("product_features").insert(
+            parsed.features.map((f, idx) => ({
+              product_id: savedProductId,
+              feature_key: f.featureKey.trim(),
+              feature_value: f.featureValue.trim(),
+              display_order: idx,
+            }))
+          )
+        : Promise.resolve(),
+    ]);
+
+    // 4. Sync variants (deactivate historically referenced removed variants, delete unreferenced ones)
+    const keepVariantIds = new Set(
+      parsed.variants.map((v) => v.id).filter((id): id is string => Boolean(id))
+    );
+    const { data: existingVariants } = await admin
+      .from("product_variants")
+      .select("id")
+      .eq("product_id", savedProductId);
+
+    const removedVariantIds = (existingVariants ?? [])
+      .map((v) => v.id)
+      .filter((id) => !keepVariantIds.has(id));
+
+    if (removedVariantIds.length > 0) {
+      const [{ data: orderedRefs }, { data: reservedRefs }] = await Promise.all([
+        admin
+          .from("order_items")
+          .select("variant_id")
+          .in("variant_id", removedVariantIds),
+        admin
+          .from("inventory_reservations")
+          .select("variant_id")
+          .in("variant_id", removedVariantIds),
+      ]);
+
+      const protectedIds = new Set<string>([
+        ...(orderedRefs ?? [])
+          .map((r) => r.variant_id)
+          .filter((id): id is string => Boolean(id)),
+        ...(reservedRefs ?? []).map((r) => r.variant_id),
+      ]);
+
+      const toDeactivate = removedVariantIds.filter((id) =>
+        protectedIds.has(id)
+      );
+      const toDelete = removedVariantIds.filter((id) => !protectedIds.has(id));
+
+      await Promise.all([
+        toDeactivate.length > 0
+          ? admin
+              .from("product_variants")
+              .update({ is_active: false })
+              .in("id", toDeactivate)
+          : Promise.resolve(),
+        toDelete.length > 0
+          ? admin.from("product_variants").delete().in("id", toDelete)
+          : Promise.resolve(),
+      ]);
+    }
+
+    // 5. Upsert each variant + its variant-specific images
+    for (let i = 0; i < parsed.variants.length; i++) {
+      const v = parsed.variants[i];
+      const cleanSku = v.sku.trim();
+      const cleanSize = v.size.trim();
+      const cleanColor = v.color.trim();
+      const variantCompareAt =
+        v.compareAtPricePaise &&
+        v.pricePaise &&
+        v.compareAtPricePaise > v.pricePaise
+          ? v.compareAtPricePaise
+          : null;
+
+      let savedVariantId: string;
+
+      if (v.id) {
+        const { error: varUpdateErr } = await admin
+          .from("product_variants")
+          .update({
+            sku: cleanSku,
+            size: cleanSize,
+            color: cleanColor,
+            size_id: sizeIdByName.get(cleanSize.toLowerCase()) ?? null,
+            color_id: colorIdByName.get(cleanColor.toLowerCase()) ?? null,
+            stock_quantity: v.stockQuantity,
+            price_paise: v.pricePaise ?? null,
+            compare_at_price_paise: variantCompareAt,
+            is_active: v.isActive,
+          })
+          .eq("id", v.id)
+          .eq("product_id", savedProductId);
+
+        if (varUpdateErr) {
+          if (varUpdateErr.code === "23505") {
+            throw new ValidationError(
+              `SKU "${cleanSku}" is already assigned to another variant.`,
+              { [`variants.${i}.sku`]: [`SKU "${cleanSku}" is already in use.`] }
+            );
+          }
+          throw new ValidationError(
+            varUpdateErr.message || "Unable to update product variant."
+          );
+        }
+        savedVariantId = v.id;
+      } else {
+        const { data: insertedVar, error: varInsertErr } = await admin
+          .from("product_variants")
+          .insert({
+            product_id: savedProductId,
+            sku: cleanSku,
+            size: cleanSize,
+            color: cleanColor,
+            size_id: sizeIdByName.get(cleanSize.toLowerCase()) ?? null,
+            color_id: colorIdByName.get(cleanColor.toLowerCase()) ?? null,
+            stock_quantity: v.stockQuantity,
+            price_paise: v.pricePaise ?? null,
+            compare_at_price_paise: variantCompareAt,
+            is_active: v.isActive,
+          })
+          .select("id")
+          .single();
+
+        if (varInsertErr || !insertedVar) {
+          if (varInsertErr?.code === "23505") {
+            throw new ValidationError(
+              `SKU "${cleanSku}" is already assigned to another variant.`,
+              { [`variants.${i}.sku`]: [`SKU "${cleanSku}" is already in use.`] }
+            );
+          }
+          throw new ValidationError(
+            varInsertErr?.message || "Unable to create product variant."
+          );
+        }
+        savedVariantId = insertedVar.id;
+      }
+
+      // Replace variant images cleanly
+      await admin
+        .from("product_images")
+        .delete()
+        .eq("product_id", savedProductId)
+        .eq("variant_id", savedVariantId);
+
+      if (v.images.length > 0) {
+        await admin.from("product_images").insert(
+          v.images.map((img, idx) => ({
+            product_id: savedProductId,
+            variant_id: savedVariantId,
+            cloudinary_url: img.cloudinaryUrl,
+            alt_text: img.altText || `${parsed.name} - ${cleanColor}`,
+            display_order: idx,
+          }))
+        );
+      }
+    }
+
+    updateTag("catalog");
+    revalidatePath("/admin/products");
+    revalidatePath("/shop");
+    revalidatePath("/");
+    revalidatePath(`/products/${parsed.slug}`);
+    if (previousSlug && previousSlug !== parsed.slug) {
+      revalidatePath(`/products/${previousSlug}`);
+    }
+
+    return actionSuccess({ id: savedProductId, slug: parsed.slug });
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+// ============================================================================
+// Size Management CRUD Actions
+// ============================================================================
+const sizeSchema = z.object({
+  id: uuidSchema.optional(),
+  name: sanitizedString(1, 30),
+  displayOrder: nonNegativeIntSchema.default(0),
+  isActive: z.boolean().default(true),
+});
+
+export async function upsertSizeAction(
+  input: z.infer<typeof sizeSchema>
+): Promise<ActionResult<{ id: string; name: string }>> {
+  try {
+    await requireAdminUser();
+    const parsed = parseWithSchema(sizeSchema, input);
+    const admin = createAdminClient();
+    const cleanName = parsed.name.trim();
+
+    if (parsed.id) {
+      const { error } = await admin
+        .from("sizes")
+        .update({
+          name: cleanName,
+          display_order: parsed.displayOrder,
+          is_active: parsed.isActive,
+        })
+        .eq("id", parsed.id);
+
+      if (error) {
+        if (error.code === "23505") {
+          throw new ConflictError(`Size "${cleanName}" already exists.`);
+        }
+        throw new ValidationError("Unable to update size.");
+      }
+
+      // Keep linked product_variants.size text in sync when renamed
+      await admin
+        .from("product_variants")
+        .update({ size: cleanName })
+        .eq("size_id", parsed.id);
+
+      revalidatePath("/admin/sizes");
+      revalidatePath("/admin/products");
+      revalidatePath("/shop");
+      return actionSuccess({ id: parsed.id, name: cleanName });
+    }
+
+    const { data, error } = await admin
+      .from("sizes")
+      .insert({
+        name: cleanName,
+        display_order: parsed.displayOrder,
+        is_active: parsed.isActive,
+      })
+      .select("id, name")
+      .single();
+
+    if (error || !data) {
+      if (error?.code === "23505") {
+        throw new ConflictError(`Size "${cleanName}" already exists.`);
+      }
+      throw new ValidationError("Unable to create size.");
+    }
+
+    revalidatePath("/admin/sizes");
+    revalidatePath("/admin/products");
+    revalidatePath("/shop");
+    return actionSuccess({ id: data.id, name: data.name });
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+export async function deleteSizeAction(
+  sizeId: string
+): Promise<ActionResult<void>> {
+  try {
+    await requireAdminUser();
+    const id = parseWithSchema(uuidSchema, sizeId);
+    const admin = createAdminClient();
+
+    const { data: sizeRow } = await admin
+      .from("sizes")
+      .select("id, name")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!sizeRow) {
+      throw new NotFoundError("Size not found.");
+    }
+
+    // Prevent deletion if assigned to any product variants
+    const [{ count: byFk }, { count: byName }] = await Promise.all([
+      admin
+        .from("product_variants")
+        .select("id", { count: "exact", head: true })
+        .eq("size_id", id),
+      admin
+        .from("product_variants")
+        .select("id", { count: "exact", head: true })
+        .ilike("size", sizeRow.name),
+    ]);
+
+    const assignedCount = Math.max(byFk ?? 0, byName ?? 0);
+    if (assignedCount > 0) {
+      throw new ConflictError(
+        `Size "${sizeRow.name}" is currently assigned to ${assignedCount} product variant${assignedCount === 1 ? "" : "s"} and cannot be deleted. Disable it or reassign those products first.`
       );
     }
 
-    const saved = saveRaw as {
-      id: string;
-      slug: string;
-      previous_slug?: string | null;
-    };
-
-    revalidatePath("/admin/products");
-    revalidatePath("/admin/inventory");
-    revalidatePath("/shop");
-    revalidatePath("/");
-    revalidatePath(`/products/${saved.slug}`);
-    if (saved.previous_slug && saved.previous_slug !== saved.slug) {
-      revalidatePath(`/products/${saved.previous_slug}`);
+    const { error } = await admin.from("sizes").delete().eq("id", id);
+    if (error) {
+      throw new ValidationError("Unable to delete size.");
     }
 
-    return actionSuccess({ id: saved.id, slug: saved.slug });
+    revalidatePath("/admin/sizes");
+    updateTag("catalog");
+    revalidatePath("/admin/products");
+    revalidatePath("/shop");
+    revalidatePath("/");
+    return actionSuccess(undefined);
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+// ============================================================================
+// Color Management CRUD Actions
+// ============================================================================
+const colorSchema = z.object({
+  id: uuidSchema.optional(),
+  name: sanitizedString(1, 50),
+  hexCode: z
+    .string()
+    .trim()
+    .regex(/^#[0-9A-Fa-f]{6}$/, "HEX color must be in #RRGGBB format."),
+  displayOrder: nonNegativeIntSchema.default(0),
+  isActive: z.boolean().default(true),
+});
+
+export async function upsertColorAction(
+  input: z.infer<typeof colorSchema>
+): Promise<ActionResult<{ id: string; name: string; hexCode: string }>> {
+  try {
+    await requireAdminUser();
+    const parsed = parseWithSchema(colorSchema, input);
+    const admin = createAdminClient();
+    const cleanName = parsed.name.trim();
+    const cleanHex = parsed.hexCode.toUpperCase();
+
+    if (parsed.id) {
+      const { error } = await admin
+        .from("colors")
+        .update({
+          name: cleanName,
+          hex_code: cleanHex,
+          display_order: parsed.displayOrder,
+          is_active: parsed.isActive,
+        })
+        .eq("id", parsed.id);
+
+      if (error) {
+        if (error.code === "23505") {
+          throw new ConflictError(`Color "${cleanName}" already exists.`);
+        }
+        throw new ValidationError("Unable to update color.");
+      }
+
+      // Keep linked product_variants.color text in sync when renamed
+      await admin
+        .from("product_variants")
+        .update({ color: cleanName })
+        .eq("color_id", parsed.id);
+
+      revalidatePath("/admin/colors");
+      revalidatePath("/admin/products");
+      revalidatePath("/shop");
+      return actionSuccess({ id: parsed.id, name: cleanName, hexCode: cleanHex });
+    }
+
+    const { data, error } = await admin
+      .from("colors")
+      .insert({
+        name: cleanName,
+        hex_code: cleanHex,
+        display_order: parsed.displayOrder,
+        is_active: parsed.isActive,
+      })
+      .select("id, name, hex_code")
+      .single();
+
+    if (error || !data) {
+      if (error?.code === "23505") {
+        throw new ConflictError(`Color "${cleanName}" already exists.`);
+      }
+      throw new ValidationError("Unable to create color.");
+    }
+
+    revalidatePath("/admin/colors");
+    revalidatePath("/admin/products");
+    revalidatePath("/shop");
+    return actionSuccess({
+      id: data.id,
+      name: data.name,
+      hexCode: data.hex_code,
+    });
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+export async function deleteColorAction(
+  colorId: string
+): Promise<ActionResult<void>> {
+  try {
+    await requireAdminUser();
+    const id = parseWithSchema(uuidSchema, colorId);
+    const admin = createAdminClient();
+
+    const { data: colorRow } = await admin
+      .from("colors")
+      .select("id, name")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!colorRow) {
+      throw new NotFoundError("Color not found.");
+    }
+
+    const [{ count: byFk }, { count: byName }] = await Promise.all([
+      admin
+        .from("product_variants")
+        .select("id", { count: "exact", head: true })
+        .eq("color_id", id),
+      admin
+        .from("product_variants")
+        .select("id", { count: "exact", head: true })
+        .ilike("color", colorRow.name),
+    ]);
+
+    const assignedCount = Math.max(byFk ?? 0, byName ?? 0);
+    if (assignedCount > 0) {
+      throw new ConflictError(
+        `Color "${colorRow.name}" is currently assigned to ${assignedCount} product variant${assignedCount === 1 ? "" : "s"} and cannot be deleted. Disable it or reassign those products first.`
+      );
+    }
+
+    const { error } = await admin.from("colors").delete().eq("id", id);
+    if (error) {
+      throw new ValidationError("Unable to delete color.");
+    }
+
+    revalidatePath("/admin/colors");
+    updateTag("catalog");
+    revalidatePath("/admin/products");
+    revalidatePath("/shop");
+    revalidatePath("/");
+    return actionSuccess(undefined);
   } catch (error) {
     return actionError(error);
   }

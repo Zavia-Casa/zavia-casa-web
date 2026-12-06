@@ -1,6 +1,5 @@
 import crypto from "crypto";
-import { requireServerVar } from "@/lib/env";
-import { ValidationError } from "@/lib/errors";
+import { AppError, ValidationError } from "@/lib/errors";
 
 export const ALLOWED_IMAGE_MIME_TYPES = [
   "image/jpeg",
@@ -12,7 +11,8 @@ export const MAX_IMAGE_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export type CloudinaryUploadFolder =
   | "zavia-casa/products"
-  | "zavia-casa/categories";
+  | "zavia-casa/categories"
+  | "zavia-casa/banners";
 
 export interface SignedCloudinaryUploadParams {
   cloudName: string;
@@ -49,9 +49,17 @@ export function createSignedCloudinaryUpload(params: {
     throw new ValidationError("Image size must be between 1 byte and 5 MB.");
   }
 
-  const cloudName = requireServerVar("CLOUDINARY_CLOUD_NAME");
-  const apiKey = requireServerVar("CLOUDINARY_API_KEY");
-  const apiSecret = requireServerVar("CLOUDINARY_API_SECRET");
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new AppError(
+      "INTERNAL_ERROR",
+      "Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in .env.local and restart the dev server.",
+      503
+    );
+  }
 
   const timestamp = Math.floor(Date.now() / 1000);
   const toSign = `folder=${params.folder}&timestamp=${timestamp}${apiSecret}`;

@@ -9,7 +9,6 @@ import {
   actionError,
   actionSuccess,
   AppError,
-  ConflictError,
   NotFoundError,
   ValidationError,
 } from "@/lib/errors";
@@ -17,6 +16,10 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import { createRazorpayOrder } from "@/lib/razorpay";
 import { parseWithSchema, sanitizedString } from "@/lib/validations/common";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
+import {
+  createOrderWithReservations,
+  markOrderPaymentFailed,
+} from "@/lib/orders/operations";
 import type { ActionResult } from "@/types";
 
 export interface CreateOrderResult {
@@ -104,50 +107,27 @@ export async function createOrderAction(
     const guestTokenHash = rawGuestToken ? hashGuestToken(rawGuestToken) : null;
     const orderNumber = generateOrderNumber();
 
-    // 1. Atomic transactional reservation + pending order creation
-    const { data: rpcRaw, error: rpcError } = await admin.rpc(
-      "create_order_with_reservations",
-      {
-        p_idempotency_key: parsed.idempotencyKey,
-        p_order_number: orderNumber,
-        p_user_id: user?.id ?? null,
-        p_customer_name: parsed.fullName,
-        p_customer_email: parsed.email,
-        p_customer_phone: parsed.phone,
-        p_address_line1: parsed.addressLine1,
-        p_landmark: parsed.landmark,
-        p_city: parsed.city,
-        p_district: parsed.district,
-        p_state: parsed.state,
-        p_postal_code: parsed.pinCode,
-        p_guest_token_hash: guestTokenHash,
-        p_items: parsed.items.map((i) => ({
-          variant_id: i.variantId,
-          quantity: i.quantity,
-        })),
-        p_reservation_minutes: 15,
-      }
-    );
-
-    if (rpcError || !rpcRaw) {
-      if (rpcError?.code === "P0002") {
-        throw new ConflictError(
-          rpcError.message || "Insufficient stock for one or more items."
-        );
-      }
-      throw new ValidationError(
-        rpcError?.message || "Unable to reserve inventory for checkout."
-      );
-    }
-
-    const rpcResult = rpcRaw as {
-      is_duplicate: boolean;
-      order_id: string;
-      order_number: string;
-      subtotal_paise: number;
-      shipping_paise: number;
-      total_paise: number;
-    };
+    // 1. Reserve inventory + create pending order via direct queries
+    const rpcResult = await createOrderWithReservations(admin, {
+      idempotencyKey: parsed.idempotencyKey,
+      orderNumber,
+      userId: user?.id ?? null,
+      customerName: parsed.fullName,
+      customerEmail: parsed.email,
+      customerPhone: parsed.phone,
+      addressLine1: parsed.addressLine1,
+      landmark: parsed.landmark ?? null,
+      city: parsed.city,
+      district: parsed.district,
+      state: parsed.state,
+      postalCode: parsed.pinCode,
+      guestTokenHash,
+      items: parsed.items.map((i) => ({
+        variantId: i.variantId,
+        quantity: i.quantity,
+      })),
+      reservationMinutes: 15,
+    });
 
     // 2. If duplicate checkout submission, reuse existing Razorpay order if present
     if (rpcResult.is_duplicate) {
@@ -188,10 +168,10 @@ export async function createOrderAction(
       razorpayOrderId = rzpOrder.id;
     } catch (gatewayError) {
       // Release reserved stock immediately if Razorpay order initialization fails
-      await admin.rpc("mark_order_payment_failed", {
-        p_order_id: rpcResult.order_id,
-        p_provider_order_id: null,
-        p_reason: "Razorpay order initialization failed",
+      await markOrderPaymentFailed(admin, {
+        orderId: rpcResult.order_id,
+        providerOrderId: null,
+        reason: "Razorpay order initialization failed",
       });
       throw gatewayError;
     }
@@ -239,10 +219,10 @@ export async function cancelPendingOrderPaymentAction(
       .maybeSingle();
 
     if (payment?.order_id) {
-      await admin.rpc("mark_order_payment_failed", {
-        p_order_id: payment.order_id,
-        p_provider_order_id: cleanOrderId,
-        p_reason: "Customer dismissed or failed Razorpay checkout",
+      await markOrderPaymentFailed(admin, {
+        orderId: payment.order_id,
+        providerOrderId: cleanOrderId,
+        reason: "Customer dismissed or failed Razorpay checkout",
       });
     }
 

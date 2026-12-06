@@ -37,13 +37,19 @@ async function CollectionsList() {
           className="group flex flex-col overflow-hidden rounded-[8px] border border-border bg-cream-light transition-colors hover:border-border-strong"
         >
           <div className="relative aspect-[16/10] w-full overflow-hidden bg-ivory">
-            <Image
-              src={collection.image_url || "/images/banner-new-arrivals.jpg"}
-              alt={collection.name}
-              fill
-              sizes="(max-width: 768px) 100vw, 640px"
-              className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            />
+            {collection.image_url ? (
+              <Image
+                src={collection.image_url}
+                alt={collection.name}
+                fill
+                sizes="(max-width: 768px) 100vw, 640px"
+                className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-xs text-muted">
+                {collection.name}
+              </div>
+            )}
           </div>
           <div className="p-5 sm:p-6 flex items-end justify-between gap-4">
             <div>

@@ -1,36 +1,38 @@
-import { Suspense } from "react";
-import { requireAdminPage } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/server";
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { adminFetchers, adminQueryKeys } from "@/lib/admin/queries";
 import { AdminCategoriesClient } from "@/components/admin/AdminCategoriesClient";
-
-async function AdminCategoriesContent() {
-  await requireAdminPage();
-  const admin = createAdminClient();
-  const { data: categories } = await admin
-    .from("categories")
-    .select("*")
-    .order("display_order", { ascending: true });
-
-  return <AdminCategoriesClient categories={categories ?? []} />;
-}
+import { AdminTableSkeleton } from "@/components/admin/AdminSkeletons";
 
 export default function AdminCategoriesPage() {
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: adminQueryKeys.categories(),
+    queryFn: adminFetchers.categories,
+  });
+
   return (
     <div className="space-y-6">
-      <div className="border-b border-border pb-4">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-          Catalog
-        </p>
-        <h1 className="mt-1 font-serif text-3xl text-foreground">Categories</h1>
-      </div>
-
-      <Suspense
-        fallback={
-          <div className="py-12 text-sm text-muted">Loading categories...</div>
-        }
-      >
-        <AdminCategoriesContent />
-      </Suspense>
+      {isLoading ? (
+        <AdminTableSkeleton columns={5} rows={6} />
+      ) : isError || !data ? (
+        <div className="rounded-[8px] border border-border bg-cream-light p-6 text-center space-y-3">
+          <p className="text-sm text-[#8A2C2C]">
+            {error instanceof Error
+              ? error.message
+              : "Unable to load categories."}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="rounded-[5px] bg-chocolate px-4 py-2 text-xs font-medium text-cream-light"
+          >
+            Retry
+          </button>
+        </div>
+      ) : (
+        <AdminCategoriesClient categories={data.categories} />
+      )}
     </div>
   );
 }

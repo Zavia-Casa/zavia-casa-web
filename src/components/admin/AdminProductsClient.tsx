@@ -3,6 +3,12 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  adminQueryKeys,
+  type AdminColorOption,
+  type AdminSizeOption,
+} from "@/lib/admin/queries";
 import {
   Archive,
   CheckCircle2,
@@ -35,6 +41,8 @@ import type { AdminProductSort } from "@/app/admin/(console)/products/page";
 interface AdminProductsClientProps {
   products: AdminProductRecord[];
   categories: CategoryOption[];
+  sizes: AdminSizeOption[];
+  colors: AdminColorOption[];
   summary: {
     totalProducts: number;
     activeProducts: number;
@@ -73,11 +81,14 @@ function getPrimarySku(product: AdminProductRecord): string {
 export function AdminProductsClient({
   products,
   categories,
+  sizes,
+  colors,
   summary,
   pagination,
   filters,
 }: AdminProductsClientProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
 
   // Search input controlled state (submitted on Enter or Search button)
@@ -164,7 +175,12 @@ export function AdminProductsClient({
           kind: "success",
           message: `"${product.name}" permanently deleted.`,
         });
-        router.refresh();
+        void queryClient.invalidateQueries({
+          queryKey: adminQueryKeys.productsAll(),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: adminQueryKeys.overview(),
+        });
       } else {
         const nextActive = !product.is_active;
         const res = await archiveProductAction(product.id, nextActive);
@@ -179,7 +195,12 @@ export function AdminProductsClient({
             ? `"${product.name}" restored to Active.`
             : `"${product.name}" archived.`,
         });
-        router.refresh();
+        void queryClient.invalidateQueries({
+          queryKey: adminQueryKeys.productsAll(),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: adminQueryKeys.overview(),
+        });
       }
     });
   }
@@ -193,20 +214,14 @@ export function AdminProductsClient({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-            Catalog Management
-          </p>
-          <div className="mt-1 flex flex-wrap items-baseline gap-3">
-            <h1 className="font-serif text-3xl text-foreground">Products</h1>
-            <span className="rounded-full bg-ivory px-2.5 py-0.5 text-xs font-medium text-muted-brown">
-              {summary.totalProducts}{" "}
-              {summary.totalProducts === 1 ? "product" : "products"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted">
+      {/* Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="rounded-full bg-ivory px-2.5 py-0.5 text-xs font-medium text-muted-brown">
+            {summary.totalProducts}{" "}
+            {summary.totalProducts === 1 ? "product" : "products"}
+          </span>
+          <p className="text-xs text-muted">
             Manage your product catalog and inventory.
           </p>
         </div>
@@ -459,7 +474,25 @@ export function AdminProductsClient({
               <tbody>
                 {products.map((product, index) => {
                   const totalStock = getProductStock(product);
-                  const primaryImg = product.images[0]?.cloudinary_url;
+                  const primaryImg =
+                    product.variants.find(
+                      (v) =>
+                        v.is_active &&
+                        v.stock_quantity > 0 &&
+                        (v.images ?? []).some(
+                          (img) => !img.cloudinary_url.trim().startsWith("/images/")
+                        )
+                    )?.images?.find(
+                      (img) => !img.cloudinary_url.trim().startsWith("/images/")
+                    )?.cloudinary_url ??
+                    product.images.find(
+                      (img) => !img.cloudinary_url.trim().startsWith("/images/")
+                    )?.cloudinary_url ??
+                    product.variants
+                      .flatMap((v) => v.images ?? [])
+                      .find(
+                        (img) => !img.cloudinary_url.trim().startsWith("/images/")
+                      )?.cloudinary_url;
                   const categoryName =
                     (product.category_id &&
                       categoryMap.get(product.category_id)) ||
@@ -480,7 +513,7 @@ export function AdminProductsClient({
                             {primaryImg ? (
                               /* eslint-disable-next-line @next/next/no-img-element */
                               <img
-                                src={optimizeCloudinaryUrl(primaryImg, 120)}
+                                src={optimizeCloudinaryUrl(primaryImg, 120) ?? primaryImg}
                                 alt={product.name}
                                 className="h-full w-full object-cover object-top"
                               />
@@ -624,7 +657,25 @@ export function AdminProductsClient({
           <div className="md:hidden space-y-3">
             {products.map((product) => {
               const totalStock = getProductStock(product);
-              const primaryImg = product.images[0]?.cloudinary_url;
+              const primaryImg =
+                    product.variants.find(
+                      (v) =>
+                        v.is_active &&
+                        v.stock_quantity > 0 &&
+                        (v.images ?? []).some(
+                          (img) => !img.cloudinary_url.trim().startsWith("/images/")
+                        )
+                    )?.images?.find(
+                      (img) => !img.cloudinary_url.trim().startsWith("/images/")
+                    )?.cloudinary_url ??
+                    product.images.find(
+                      (img) => !img.cloudinary_url.trim().startsWith("/images/")
+                    )?.cloudinary_url ??
+                    product.variants
+                      .flatMap((v) => v.images ?? [])
+                      .find(
+                        (img) => !img.cloudinary_url.trim().startsWith("/images/")
+                      )?.cloudinary_url;
               const categoryName =
                 (product.category_id && categoryMap.get(product.category_id)) ||
                 "Uncategorized";
@@ -639,7 +690,7 @@ export function AdminProductsClient({
                       {primaryImg ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
-                          src={optimizeCloudinaryUrl(primaryImg, 160)}
+                          src={optimizeCloudinaryUrl(primaryImg, 160) ?? primaryImg}
                           alt={product.name}
                           className="h-full w-full object-cover object-top"
                         />
@@ -782,11 +833,24 @@ export function AdminProductsClient({
         open={modalOpen}
         product={editingProduct}
         categories={categories}
+        sizes={sizes}
+        colors={colors}
         onClose={() => setModalOpen(false)}
         onSaved={(msg) => {
           setModalOpen(false);
           setToast({ kind: "success", message: msg });
-          router.refresh();
+          void queryClient.invalidateQueries({
+            queryKey: adminQueryKeys.productsAll(),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: adminQueryKeys.sizes(),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: adminQueryKeys.colors(),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: adminQueryKeys.overview(),
+          });
         }}
       />
 

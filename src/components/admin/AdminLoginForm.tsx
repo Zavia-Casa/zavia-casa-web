@@ -54,7 +54,7 @@ export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          placeholder="admin@zaviacasa.com"
+          placeholder="Enter email"
           className="w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
         />
       </div>
@@ -72,7 +72,7 @@ export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
-          placeholder="••••••••"
+          placeholder="Enter password"
           className="w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
         />
       </div>

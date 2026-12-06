@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ContentSkeleton } from "@/components/ui/Skeleton";
+import { AccountSkeleton } from "@/components/ui/Skeleton";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/utils";
@@ -122,7 +122,7 @@ export default function AccountPage() {
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       <Suspense
         fallback={
-          <ContentSkeleton label="Loading account" />
+          <AccountSkeleton />
         }
       >
         <AccountContent />

@@ -4,7 +4,10 @@ import { useState } from "react";
 import { Upload } from "lucide-react";
 
 interface CloudinaryImageUploadProps {
-  folder: "zavia-casa/products" | "zavia-casa/categories";
+  folder:
+    | "zavia-casa/products"
+    | "zavia-casa/categories"
+    | "zavia-casa/banners";
   onUploaded: (secureUrl: string) => void;
 }
 

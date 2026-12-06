@@ -26,7 +26,7 @@ export interface CartLineItem {
 export interface ResolvedCartPayload {
   items: CartLineItem[];
   subtotalPaise: number;
-  shippingConfig: ShippingConfig;
+  shippingConfig: ShippingConfig | null;
   isAuthenticated: boolean;
 }
 

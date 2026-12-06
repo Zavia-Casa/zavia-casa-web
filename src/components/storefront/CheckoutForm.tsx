@@ -105,8 +105,9 @@ export function CheckoutForm({
     kind: "idle",
   });
 
-  const shippingPaise =
-    subtotalPaise >= shippingConfig.freeShippingThresholdPaise
+  const shippingPaise = !shippingConfig
+    ? 0
+    : subtotalPaise >= shippingConfig.freeShippingThresholdPaise
       ? 0
       : shippingConfig.standardShippingPaise;
   const estimatedTotalPaise = subtotalPaise + shippingPaise;
@@ -534,13 +535,19 @@ export function CheckoutForm({
             {items.map((item) => (
               <li key={item.variantId} className="py-3 flex gap-3">
                 <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-[5px] border border-border bg-ivory">
-                  <Image
-                    src={item.imageUrl || "/images/banner-new-arrivals.jpg"}
-                    alt={item.productName}
-                    fill
-                    sizes="56px"
-                    className="object-cover object-top"
-                  />
+                  {item.imageUrl ? (
+                    <Image
+                      src={item.imageUrl}
+                      alt={item.productName}
+                      fill
+                      sizes="56px"
+                      className="object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-[9px] text-muted">
+                      No image
+                    </div>
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground line-clamp-1">

@@ -3,19 +3,65 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { getActiveCategories } from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
-import { STOREFRONT_CATEGORIES } from "@/lib/storefront-data";
+
+interface CategoryCardItem {
+  id: string;
+  name: string;
+  slug: string;
+  image: string | null;
+}
+
+function CategoryCard({
+  category,
+  className,
+}: {
+  category: CategoryCardItem;
+  className?: string;
+}) {
+  return (
+    <Link
+      href={`/shop?category=${category.slug}`}
+      className={`group flex flex-col overflow-hidden rounded-[8px] border border-border bg-cream-light transition-colors hover:border-border-strong ${className ?? ""}`}
+    >
+      <div className="relative aspect-[1/1.05] w-full overflow-hidden bg-ivory">
+        {category.image ? (
+          <Image
+            src={category.image}
+            alt={category.name}
+            fill
+            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 210px"
+            className="object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-xs text-muted">
+            {category.name}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-1 items-center justify-center px-2 py-2.5 sm:py-3 bg-ivory/75 border-t border-border/60 text-center">
+        <span className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13.5px] font-medium text-foreground group-hover:text-chocolate transition-colors">
+          <span>{category.name}</span>
+          <ArrowRight className="h-3 w-3 shrink-0 text-muted group-hover:translate-x-0.5 transition-transform" />
+        </span>
+      </div>
+    </Link>
+  );
+}
 
 export async function CategorySection() {
   const dbCategories = await getActiveCategories();
-  const items =
-    dbCategories.length > 0
-      ? dbCategories.slice(0, 6).map((c) => ({
-          id: c.id,
-          name: c.name,
-          slug: c.slug,
-          image: optimizeCloudinaryUrl(c.image_url, 600),
-        }))
-      : STOREFRONT_CATEGORIES;
+  if (dbCategories.length === 0) {
+    return null;
+  }
+
+  const items: CategoryCardItem[] = dbCategories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    image: optimizeCloudinaryUrl(c.image_url, 600),
+  }));
+
+  const desktopTrackItems = [...items, ...items];
 
   return (
     <section
@@ -31,30 +77,28 @@ export async function CategorySection() {
         </h2>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+      {/* Mobile & Tablet View — preserves current card layout with justify-content: center */}
+      <div className="flex flex-wrap justify-center gap-3 sm:gap-4 lg:hidden">
         {items.map((category) => (
-          <Link
+          <CategoryCard
             key={category.id}
-            href={`/shop?category=${category.slug}`}
-            className="group flex flex-col overflow-hidden rounded-[8px] border border-border bg-cream-light transition-colors hover:border-border-strong"
-          >
-            <div className="relative aspect-[1/1.05] w-full overflow-hidden bg-ivory">
-              <Image
-                src={category.image}
-                alt={category.name}
-                fill
-                sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 16vw"
-                className="object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
-              />
-            </div>
-            <div className="flex flex-1 items-center justify-center px-2 py-2.5 sm:py-3 bg-ivory/75 border-t border-border/60 text-center">
-              <span className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13.5px] font-medium text-foreground group-hover:text-chocolate transition-colors">
-                <span>{category.name}</span>
-                <ArrowRight className="h-3 w-3 shrink-0 text-muted group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-          </Link>
+            category={category}
+            className="w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.5rem)] md:w-[calc(33.333%-0.667rem)]"
+          />
         ))}
+      </div>
+
+      {/* Desktop View — auto-slides smoothly right-to-left on hover */}
+      <div className="hidden lg:block zc-category-marquee-wrapper overflow-hidden">
+        <div className="zc-category-marquee flex w-max gap-4 pr-4">
+          {desktopTrackItems.map((category, idx) => (
+            <CategoryCard
+              key={`${category.id}-${idx}`}
+              category={category}
+              className="w-[196px] xl:w-[205px] shrink-0"
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
