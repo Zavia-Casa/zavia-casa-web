@@ -8,11 +8,15 @@ import {
   useState,
 } from "react";
 import { X } from "lucide-react";
-import { LoginForm, RegisterForm } from "@/components/storefront/AuthForms";
+import {
+  ForgotPasswordForm,
+  LoginForm,
+  RegisterForm,
+} from "@/components/storefront/AuthForms";
 import { usePresence, useScrollLock } from "@/hooks/usePresence";
 import { createClient } from "@/lib/supabase/client";
 
-type AuthModalMode = "login" | "register";
+type AuthModalMode = "login" | "register" | "forgot";
 
 interface AuthModalContextValue {
   isOpen: boolean;
@@ -117,7 +121,13 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={mode === "login" ? "Sign In" : "Create Account"}
+            aria-label={
+              mode === "login"
+                ? "Sign In"
+                : mode === "register"
+                  ? "Create Account"
+                  : "Reset Password"
+            }
             data-state={state}
             className="zc-modal relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-[12px] bg-ivory p-6 sm:p-8 shadow-2xl"
           >
@@ -145,7 +155,7 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
                 <LoginForm
                   redirectTo={redirectTo}
                   onSuccess={closeAuthModal}
-                  onForgotPasswordClick={closeAuthModal}
+                  onForgotPasswordClick={() => setMode("forgot")}
                 />
 
                 <p className="mt-5 text-center text-xs text-muted">
@@ -156,6 +166,36 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
                     className="font-medium text-foreground underline underline-offset-4 hover:text-chocolate"
                   >
                     Create an account
+                  </button>
+                </p>
+              </>
+            ) : mode === "forgot" ? (
+              <>
+                <p className="text-[11px] uppercase tracking-[0.2em] text-muted text-center">
+                  Password Recovery
+                </p>
+                <h2 className="mt-2 font-serif text-3xl font-normal text-foreground text-center">
+                  Forgot Password
+                </h2>
+                <p className="mt-2 text-xs text-muted text-center">
+                  Enter your registered email to receive a 6-digit OTP.
+                </p>
+
+                <ForgotPasswordForm
+                  scope="customer"
+                  onSuccess={() => {
+                    setTimeout(() => setMode("login"), 1200);
+                  }}
+                />
+
+                <p className="mt-5 text-center text-xs text-muted">
+                  Remembered your password?{" "}
+                  <button
+                    type="button"
+                    onClick={() => setMode("login")}
+                    className="font-medium text-foreground underline underline-offset-4 hover:text-chocolate"
+                  >
+                    Back to Sign In
                   </button>
                 </p>
               </>

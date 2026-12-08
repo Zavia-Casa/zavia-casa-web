@@ -708,6 +708,57 @@ export interface Database {
         };
         Relationships: [];
       };
+      user_addresses: {
+        Row: {
+          id: string;
+          user_id: string;
+          label: string;
+          full_name: string;
+          phone: string;
+          address_line1: string;
+          landmark: string | null;
+          city: string;
+          district: string;
+          state: string;
+          postal_code: string;
+          is_default: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          label?: string;
+          full_name: string;
+          phone: string;
+          address_line1: string;
+          landmark?: string | null;
+          city: string;
+          district: string;
+          state: string;
+          postal_code: string;
+          is_default?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          label?: string;
+          full_name?: string;
+          phone?: string;
+          address_line1?: string;
+          landmark?: string | null;
+          city?: string;
+          district?: string;
+          state?: string;
+          postal_code?: string;
+          is_default?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       cart_items: {
         Row: {
           id: string;

@@ -20,7 +20,7 @@ async function AdminGuard({ children }: { children: React.ReactNode }) {
   await connection();
   const user = await getAuthenticatedUser();
   if (!user) {
-    redirect("/admin/login?redirectTo=/admin");
+    redirect("/admin/login");
   }
 
   const isAdmin = await isAdminUser(user.id);

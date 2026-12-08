@@ -10,15 +10,15 @@ export const metadata: Metadata = {
 export default function ForgotPasswordPage() {
   return (
     <div className="mx-auto max-w-md px-4 sm:px-6 py-12 sm:py-16">
-      <div className="rounded-[8px] border border-border bg-cream-light p-6 sm:p-8">
+      <div className="rounded-[12px] bg-ivory p-6 sm:p-8 shadow-sm">
         <p className="text-[11px] uppercase tracking-[0.2em] text-muted text-center">
-          Account Recovery
+          Password Recovery
         </p>
         <h1 className="mt-2 font-serif text-3xl font-normal text-foreground text-center">
-          Reset Password
+          Forgot Password
         </h1>
         <p className="mt-2 text-xs text-muted text-center">
-          Enter your email address and we will send a recovery link.
+          Enter your registered email address to receive a 6-digit OTP.
         </p>
 
         <ForgotPasswordForm />

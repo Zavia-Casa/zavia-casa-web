@@ -7,18 +7,22 @@ import {
   ShieldCheck,
   ShoppingBag,
   ArrowRight,
+  Check,
   CheckCircle2,
   AlertCircle,
   Loader2,
+  MapPin,
+  Plus,
 } from "lucide-react";
 import { useCart } from "@/components/storefront/CartProvider";
 import { useAuthModal } from "@/components/storefront/AuthModalProvider";
+import type { UserAddressRecord } from "@/actions/addresses";
 import {
   cancelPendingOrderPaymentAction,
   createOrderAction,
   type CreateOrderResult,
 } from "@/actions/checkout";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 
 interface RazorpayHandlerResponse {
   razorpay_payment_id: string;
@@ -58,6 +62,7 @@ interface CheckoutFormProps {
   initialFullName?: string;
   initialEmail?: string;
   initialPhone?: string;
+  savedAddresses?: UserAddressRecord[];
 }
 
 type PaymentUiState =
@@ -74,6 +79,7 @@ export function CheckoutForm({
   initialFullName = "",
   initialEmail = "",
   initialPhone = "",
+  savedAddresses = [],
 }: CheckoutFormProps) {
   const {
     items,
@@ -85,20 +91,62 @@ export function CheckoutForm({
   } = useCart();
   const { openAuthModal } = useAuthModal();
 
+  const defaultSavedAddress =
+    savedAddresses.find((a) => a.is_default) ?? savedAddresses[0] ?? null;
+
   const [isPending, startTransition] = useTransition();
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
     crypto.randomUUID()
   );
+  const [selectedAddressId, setSelectedAddressId] = useState<string>(
+    defaultSavedAddress?.id ?? "new"
+  );
 
-  const [fullName, setFullName] = useState(initialFullName);
+  const [fullName, setFullName] = useState(
+    defaultSavedAddress?.full_name ?? initialFullName
+  );
   const [email, setEmail] = useState(initialEmail);
-  const [phone, setPhone] = useState(initialPhone);
-  const [addressLine1, setAddressLine1] = useState("");
-  const [landmark, setLandmark] = useState("");
-  const [city, setCity] = useState("");
-  const [district, setDistrict] = useState("");
-  const [state, setState] = useState("");
-  const [pinCode, setPinCode] = useState("");
+  const [phone, setPhone] = useState(
+    defaultSavedAddress?.phone ?? initialPhone
+  );
+  const [addressLine1, setAddressLine1] = useState(
+    defaultSavedAddress?.address_line1 ?? ""
+  );
+  const [landmark, setLandmark] = useState(
+    defaultSavedAddress?.landmark ?? ""
+  );
+  const [city, setCity] = useState(defaultSavedAddress?.city ?? "");
+  const [district, setDistrict] = useState(defaultSavedAddress?.district ?? "");
+  const [state, setState] = useState(defaultSavedAddress?.state ?? "");
+  const [pinCode, setPinCode] = useState(
+    defaultSavedAddress?.postal_code ?? ""
+  );
+
+  function selectSavedAddress(addr: UserAddressRecord) {
+    setSelectedAddressId(addr.id);
+    setFullName(addr.full_name);
+    setPhone(addr.phone);
+    setAddressLine1(addr.address_line1);
+    setLandmark(addr.landmark ?? "");
+    setCity(addr.city);
+    setDistrict(addr.district);
+    setState(addr.state);
+    setPinCode(addr.postal_code);
+    setFieldErrors({});
+  }
+
+  function selectNewAddress() {
+    setSelectedAddressId("new");
+    setFullName(initialFullName);
+    setPhone(initialPhone);
+    setAddressLine1("");
+    setLandmark("");
+    setCity("");
+    setDistrict("");
+    setState("");
+    setPinCode("");
+    setFieldErrors({});
+  }
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [paymentState, setPaymentState] = useState<PaymentUiState>({
@@ -349,20 +397,23 @@ export function CheckoutForm({
 
   const isBusy = isPending || paymentState.kind === "processing";
 
+  const inputClass =
+    "w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none transition-shadow";
+
   return (
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10"
+      className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-start"
     >
       {/* Left: Shipping Details */}
-      <div className="lg:col-span-7 rounded-[8px] border border-border bg-cream-light p-5 sm:p-8 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+      <div className="lg:col-span-7 rounded-[12px] bg-ivory p-6 sm:p-8 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-serif text-2xl text-foreground">
+            <h2 className="font-serif text-2xl sm:text-[28px] leading-tight text-foreground">
               {isAuthenticated ? "Customer Checkout" : "Guest Checkout"}
             </h2>
-            <p className="text-xs text-muted mt-0.5">
+            <p className="text-xs text-muted mt-1">
               {isAuthenticated
                 ? "Signed in — this order will be saved to your account."
                 : "No account required. You will receive a private tracking link."}
@@ -372,12 +423,92 @@ export function CheckoutForm({
             <button
               type="button"
               onClick={() => openAuthModal("login", "/checkout")}
-              className="text-xs font-medium text-chocolate underline underline-offset-4 hover:text-espresso transition-colors"
+              className="rounded-[6px] bg-white px-3.5 py-2 text-xs font-medium text-foreground ring-1 ring-taupe/45 hover:bg-chocolate hover:text-cream-light hover:ring-chocolate transition-colors cursor-pointer"
             >
               Sign in instead
             </button>
           )}
         </div>
+        <div className="h-px w-full bg-sand" />
+
+        {savedAddresses.length > 0 && (
+          <div className="space-y-3 rounded-[8px] bg-beige/60 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+                <MapPin className="h-3.5 w-3.5 text-chocolate" />
+                <span>Select Saved Address</span>
+              </span>
+              <Link
+                href="/account"
+                className="text-[11px] font-medium text-chocolate underline underline-offset-4 hover:text-espresso"
+              >
+                Manage Addresses
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {savedAddresses.map((addr) => {
+                const isSelected = selectedAddressId === addr.id;
+                return (
+                  <button
+                    key={addr.id}
+                    type="button"
+                    onClick={() => selectSavedAddress(addr)}
+                    className={cn(
+                      "rounded-[7px] bg-white p-3.5 text-left transition-all cursor-pointer",
+                      isSelected
+                        ? "ring-2 ring-chocolate shadow-xs"
+                        : "ring-1 ring-taupe/35 hover:ring-chocolate/60"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="rounded-full bg-ivory px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-foreground">
+                          {addr.label}
+                        </span>
+                        {addr.is_default && (
+                          <span className="text-[10px] font-medium text-chocolate">
+                            Default
+                          </span>
+                        )}
+                      </span>
+                      {isSelected && (
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-chocolate text-cream-light">
+                          <Check className="h-2.5 w-2.5" />
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-semibold text-foreground">
+                      {addr.full_name}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted line-clamp-2 leading-relaxed">
+                      {addr.address_line1}
+                      {addr.landmark ? `, ${addr.landmark}` : ""}, {addr.city},{" "}
+                      {addr.state} — {addr.postal_code}
+                    </p>
+                    <p className="mt-1 text-[11px] text-foreground/80">
+                      {addr.phone}
+                    </p>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={selectNewAddress}
+                className={cn(
+                  "rounded-[7px] bg-white/70 p-3.5 flex flex-col items-center justify-center gap-1.5 text-xs font-medium text-foreground transition-all cursor-pointer min-h-[104px]",
+                  selectedAddressId === "new"
+                    ? "ring-2 ring-chocolate bg-white"
+                    : "ring-1 ring-dashed ring-taupe/50 hover:ring-chocolate/60"
+                )}
+              >
+                <Plus className="h-4 w-4 text-chocolate" />
+                <span>Use a Different Address</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
@@ -390,8 +521,8 @@ export function CheckoutForm({
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               required
-              placeholder="Recipient full name"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+              placeholder="Enter recipient full name"
+              className={inputClass}
             />
             {renderFieldError("fullName")}
           </div>
@@ -406,15 +537,15 @@ export function CheckoutForm({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              placeholder="you@example.com"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+              placeholder="Enter email address"
+              className={inputClass}
             />
             {renderFieldError("email")}
           </div>
 
           <div>
             <label htmlFor="co-phone" className="block text-xs font-medium text-foreground mb-1.5">
-              Indian Mobile Number *
+              Mobile Number *
             </label>
             <input
               id="co-phone"
@@ -422,8 +553,8 @@ export function CheckoutForm({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               required
-              placeholder="+919876543210"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+              placeholder="Enter mobile number"
+              className={inputClass}
             />
             {renderFieldError("phone")}
           </div>
@@ -438,8 +569,8 @@ export function CheckoutForm({
               value={addressLine1}
               onChange={(e) => setAddressLine1(e.target.value)}
               required
-              placeholder="House/Flat No., Building, Street"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+              placeholder="Enter house, flat, building, and street"
+              className={inputClass}
             />
             {renderFieldError("addressLine1")}
           </div>
@@ -453,8 +584,8 @@ export function CheckoutForm({
               type="text"
               value={landmark}
               onChange={(e) => setLandmark(e.target.value)}
-              placeholder="Near park, school, or main road"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+              placeholder="Enter nearby landmark"
+              className={inputClass}
             />
           </div>
 
@@ -468,8 +599,8 @@ export function CheckoutForm({
               value={city}
               onChange={(e) => setCity(e.target.value)}
               required
-              placeholder="City"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+              placeholder="Enter city"
+              className={inputClass}
             />
             {renderFieldError("city")}
           </div>
@@ -483,8 +614,8 @@ export function CheckoutForm({
               type="text"
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
-              placeholder="District"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+              placeholder="Enter district"
+              className={inputClass}
             />
           </div>
 
@@ -498,8 +629,8 @@ export function CheckoutForm({
               value={state}
               onChange={(e) => setState(e.target.value)}
               required
-              placeholder="State"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+              placeholder="Enter state"
+              className={inputClass}
             />
             {renderFieldError("state")}
           </div>
@@ -514,10 +645,10 @@ export function CheckoutForm({
               inputMode="numeric"
               maxLength={6}
               value={pinCode}
-              onChange={(e) => setPinCode(e.target.value)}
+              onChange={(e) => setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               required
-              placeholder="6-digit PIN"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+              placeholder="Enter 6-digit PIN code"
+              className={inputClass}
             />
             {renderFieldError("pinCode")}
           </div>
@@ -525,16 +656,27 @@ export function CheckoutForm({
       </div>
 
       {/* Right: Order Summary & Payment */}
-      <aside className="lg:col-span-5">
-        <div className="rounded-[8px] border border-border bg-cream-light p-6 space-y-5">
-          <h2 className="font-serif text-2xl text-foreground">
-            Order Summary
-          </h2>
+      <aside className="lg:col-span-5 lg:sticky lg:top-24">
+        <div className="rounded-[12px] bg-ivory p-6 sm:p-7 space-y-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-serif text-2xl text-foreground">
+              Order Summary
+            </h2>
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-chocolate">
+              {items.reduce((sum, i) => sum + i.quantity, 0)}{" "}
+              {items.reduce((sum, i) => sum + i.quantity, 0) === 1
+                ? "item"
+                : "items"}
+            </span>
+          </div>
 
-          <ul className="divide-y divide-border max-h-72 overflow-y-auto pr-1">
+          <ul className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
             {items.map((item) => (
-              <li key={item.variantId} className="py-3 flex gap-3">
-                <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-[5px] border border-border bg-ivory">
+              <li
+                key={item.variantId}
+                className="rounded-[8px] bg-white p-3 flex items-center gap-3.5"
+              >
+                <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-[6px] bg-ivory">
                   {item.imageUrl ? (
                     <Image
                       src={item.imageUrl}
@@ -553,18 +695,18 @@ export function CheckoutForm({
                   <p className="text-sm font-medium text-foreground line-clamp-1">
                     {item.productName}
                   </p>
-                  <p className="text-xs text-muted">
+                  <p className="mt-0.5 text-xs text-muted">
                     {item.color} • {item.size} × {item.quantity}
                   </p>
                 </div>
-                <span className="text-sm font-medium text-foreground shrink-0">
+                <span className="text-sm font-semibold text-foreground shrink-0">
                   {formatMoney(item.unitPricePaise * item.quantity, "INR")}
                 </span>
               </li>
             ))}
           </ul>
 
-          <div className="space-y-2 text-sm border-t border-border pt-4">
+          <div className="rounded-[8px] bg-white p-4 space-y-2.5 text-sm">
             <div className="flex justify-between">
               <span className="text-muted">Subtotal</span>
               <span className="text-foreground font-medium">
@@ -573,13 +715,14 @@ export function CheckoutForm({
             </div>
             <div className="flex justify-between">
               <span className="text-muted">Shipping</span>
-              <span className="text-foreground">
+              <span className="text-foreground font-medium">
                 {shippingPaise === 0
                   ? "Free"
                   : formatMoney(shippingPaise, "INR")}
               </span>
             </div>
-            <div className="flex justify-between border-t border-border pt-3 text-base font-medium">
+            <div className="h-px w-full bg-sand my-1" />
+            <div className="flex justify-between text-base font-semibold">
               <span className="text-foreground">Payable Total</span>
               <span className="text-foreground">
                 {formatMoney(estimatedTotalPaise, "INR")}
@@ -588,8 +731,8 @@ export function CheckoutForm({
           </div>
 
           {paymentState.kind === "processing" && (
-            <div className="flex items-center gap-2 rounded-[5px] border border-border-strong bg-ivory p-3 text-xs text-foreground">
-              <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+            <div className="flex items-center gap-2 rounded-[6px] bg-white p-3 text-xs text-foreground ring-1 ring-taupe/35">
+              <Loader2 className="h-4 w-4 animate-spin shrink-0 text-chocolate" />
               <span>{paymentState.message}</span>
             </div>
           )}
@@ -597,7 +740,7 @@ export function CheckoutForm({
           {paymentState.kind === "failed" && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-[5px] border border-[#8A2C2C]/30 bg-[#FDF4F4] p-3 text-xs text-[#8A2C2C]"
+              className="flex items-start gap-2 rounded-[6px] bg-[#FDF4F4] p-3 text-xs text-[#8A2C2C] ring-1 ring-[#8A2C2C]/25"
             >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{paymentState.message}</span>
@@ -607,7 +750,7 @@ export function CheckoutForm({
           <button
             type="submit"
             disabled={isBusy}
-            className="w-full rounded-[5px] bg-chocolate py-3 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full rounded-[6px] bg-chocolate py-3.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
             {isBusy
               ? "Processing Payment..."
@@ -615,7 +758,7 @@ export function CheckoutForm({
           </button>
 
           <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted">
-            <ShieldCheck className="h-3.5 w-3.5" />
+            <ShieldCheck className="h-3.5 w-3.5 text-chocolate" />
             <span>Secured by Razorpay • Verified on server</span>
           </p>
         </div>

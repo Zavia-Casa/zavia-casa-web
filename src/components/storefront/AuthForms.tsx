@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CheckCircle2, KeyRound, LogOut, Mail } from "lucide-react";
 import { sanitizeInternalRedirectPath } from "@/lib/utils";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import {
@@ -10,6 +11,7 @@ import {
   signUpAction,
   signOutAction,
   requestPasswordResetAction,
+  resetPasswordWithOtpAction,
   updatePasswordAction,
   updateProfileAction,
 } from "@/actions/auth";
@@ -61,8 +63,8 @@ export function LoginForm({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          placeholder="you@example.com"
-          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
+          placeholder="Enter email address"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 
@@ -71,13 +73,22 @@ export function LoginForm({
           <label htmlFor="login-password" className="block text-xs font-medium text-foreground">
             Password
           </label>
-          <Link
-            href="/forgot-password"
-            onClick={onForgotPasswordClick}
-            className="text-[11px] text-muted hover:text-chocolate underline underline-offset-4"
-          >
-            Forgot password?
-          </Link>
+          {onForgotPasswordClick ? (
+            <button
+              type="button"
+              onClick={onForgotPasswordClick}
+              className="text-[11px] text-muted hover:text-chocolate underline underline-offset-4 cursor-pointer"
+            >
+              Forgot password?
+            </button>
+          ) : (
+            <Link
+              href="/forgot-password"
+              className="text-[11px] text-muted hover:text-chocolate underline underline-offset-4"
+            >
+              Forgot password?
+            </Link>
+          )}
         </div>
         <PasswordInput
           id="login-password"
@@ -85,8 +96,8 @@ export function LoginForm({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
-          placeholder="••••••••"
-          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
+          placeholder="Enter password"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 
@@ -114,7 +125,6 @@ export function RegisterForm({ onSuccess }: { onSuccess?: () => void } = {}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [verificationSent, setVerificationSent] = useState(false);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -125,26 +135,10 @@ export function RegisterForm({ onSuccess }: { onSuccess?: () => void } = {}) {
         setError(result.error.message);
         return;
       }
-      if (result.data.requiresEmailVerification) {
-        setVerificationSent(true);
-        return;
-      }
       onSuccess?.();
       router.push("/account");
       router.refresh();
     });
-  }
-
-  if (verificationSent) {
-    return (
-      <div className="mt-6 rounded-[6px] bg-white p-4 text-xs leading-relaxed text-foreground">
-        <p className="font-medium">Verify your email address</p>
-        <p className="mt-1 text-muted">
-          We sent a confirmation link to your email. Please verify your address to
-          access your account.
-        </p>
-      </div>
-    );
   }
 
   return (
@@ -160,8 +154,8 @@ export function RegisterForm({ onSuccess }: { onSuccess?: () => void } = {}) {
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           required
-          placeholder="Your full name"
-          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
+          placeholder="Enter full name"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 
@@ -176,8 +170,8 @@ export function RegisterForm({ onSuccess }: { onSuccess?: () => void } = {}) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          placeholder="you@example.com"
-          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
+          placeholder="Enter email address"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 
@@ -192,8 +186,8 @@ export function RegisterForm({ onSuccess }: { onSuccess?: () => void } = {}) {
           onChange={(e) => setPassword(e.target.value)}
           required
           minLength={8}
-          placeholder="Minimum 8 characters"
-          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
+          placeholder="Enter password (min 8 characters)"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 
@@ -214,31 +208,197 @@ export function RegisterForm({ onSuccess }: { onSuccess?: () => void } = {}) {
   );
 }
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({
+  scope = "customer",
+  initialEmail = "",
+  onSuccess,
+}: {
+  scope?: "customer" | "admin";
+  initialEmail?: string;
+  onSuccess?: (message: string) => void;
+} = {}) {
   const [isPending, startTransition] = useTransition();
-  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<"email" | "otp" | "done">("email");
+  const [email, setEmail] = useState(initialEmail);
+  const [otp, setOtp] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setMessage(null);
     startTransition(async () => {
-      const result = await requestPasswordResetAction({ email });
+      const result = await requestPasswordResetAction({ email, scope });
       if (!result.success) {
         setError(result.error.message);
         return;
       }
       setMessage(result.data.message);
+      setStep("otp");
     });
   }
 
+  function handleResendOtp() {
+    setError(null);
+    setMessage(null);
+    startTransition(async () => {
+      const result = await requestPasswordResetAction({ email, scope });
+      if (!result.success) {
+        setError(result.error.message);
+        return;
+      }
+      setMessage("A fresh OTP has been sent to your registered email.");
+    });
+  }
+
+  function handleResetWithOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    startTransition(async () => {
+      const result = await resetPasswordWithOtpAction({
+        email,
+        otp,
+        password,
+        confirmPassword,
+        scope,
+      });
+      if (!result.success) {
+        setError(result.error.message);
+        return;
+      }
+      setMessage(result.data.message);
+      setStep("done");
+      onSuccess?.(result.data.message);
+    });
+  }
+
+  if (step === "done") {
+    return (
+      <div className="mt-6 rounded-[8px] bg-white p-5 text-center space-y-3 ring-1 ring-taupe/30">
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-ivory text-chocolate">
+          <CheckCircle2 className="h-5 w-5" />
+        </div>
+        <p className="text-sm font-medium text-foreground">Password Updated</p>
+        <p className="text-xs text-muted">{message}</p>
+      </div>
+    );
+  }
+
+  if (step === "otp") {
+    return (
+      <form onSubmit={handleResetWithOtp} className="mt-6 space-y-4">
+        <div className="flex items-center justify-between rounded-[6px] bg-white/80 px-3.5 py-2.5 text-xs ring-1 ring-taupe/30">
+          <span className="truncate text-foreground font-medium">{email}</span>
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() => {
+              setStep("email");
+              setOtp("");
+              setError(null);
+              setMessage(null);
+            }}
+            className="shrink-0 ml-2 text-[11px] text-chocolate underline underline-offset-4 hover:text-espresso"
+          >
+            Change
+          </button>
+        </div>
+
+        {message && (
+          <p className="text-xs text-foreground bg-white rounded-[5px] p-3 ring-1 ring-taupe/30">
+            {message}
+          </p>
+        )}
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label htmlFor="forgot-otp" className="block text-xs font-medium text-foreground">
+              OTP Code
+            </label>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleResendOtp}
+              className="text-[11px] text-muted hover:text-chocolate underline underline-offset-4"
+            >
+              Resend OTP
+            </button>
+          </div>
+          <input
+            id="forgot-otp"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 8))}
+            required
+            placeholder="Enter 6-digit OTP"
+            className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm tracking-[0.25em] text-center font-medium text-foreground placeholder:tracking-normal placeholder:font-normal placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="forgot-new-password" className="block text-xs font-medium text-foreground mb-1.5">
+            New Password
+          </label>
+          <PasswordInput
+            id="forgot-new-password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            minLength={8}
+            placeholder="Enter new password (min 8 characters)"
+            className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="forgot-confirm-password" className="block text-xs font-medium text-foreground mb-1.5">
+            Confirm New Password
+          </label>
+          <PasswordInput
+            id="forgot-confirm-password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            minLength={8}
+            placeholder="Re-enter new password"
+            className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
+          />
+        </div>
+
+        {error && (
+          <p className="text-xs text-[#8A2C2C]" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={isPending}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-[5px] bg-chocolate py-2.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60"
+        >
+          <KeyRound className="h-4 w-4" />
+          <span>{isPending ? "Verifying & Updating..." : "Verify OTP & Reset Password"}</span>
+        </button>
+      </form>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+    <form onSubmit={handleRequestOtp} className="mt-6 space-y-4">
       <div>
         <label htmlFor="forgot-email" className="block text-xs font-medium text-foreground mb-1.5">
-          Email Address
+          Registered Email Address
         </label>
         <input
           id="forgot-email"
@@ -247,8 +407,8 @@ export function ForgotPasswordForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          placeholder="you@example.com"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          placeholder="Enter registered email"
+          className="w-full rounded-[5px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 
@@ -257,18 +417,14 @@ export function ForgotPasswordForm() {
           {error}
         </p>
       )}
-      {message && (
-        <p className="text-xs text-foreground bg-ivory border border-border-strong rounded-[5px] p-3">
-          {message}
-        </p>
-      )}
 
       <button
         type="submit"
         disabled={isPending}
-        className="w-full rounded-[5px] bg-chocolate py-2.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60"
+        className="w-full inline-flex items-center justify-center gap-2 rounded-[5px] bg-chocolate py-2.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60"
       >
-        {isPending ? "Sending Link..." : "Send Recovery Link"}
+        <Mail className="h-4 w-4" />
+        <span>{isPending ? "Sending OTP..." : "Send OTP to Email"}</span>
       </button>
     </form>
   );
@@ -349,9 +505,11 @@ export function ResetPasswordForm() {
 export function ProfileForm({
   initialFullName,
   initialPhone,
+  email,
 }: {
   initialFullName: string;
   initialPhone: string;
+  email?: string;
 }) {
   const [isPending, startTransition] = useTransition();
   const [fullName, setFullName] = useState(initialFullName);
@@ -375,6 +533,20 @@ export function ProfileForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {email && (
+        <div>
+          <label className="block text-xs font-medium text-muted mb-1.5">
+            Email Address
+          </label>
+          <input
+            type="email"
+            value={email}
+            disabled
+            className="w-full rounded-[6px] bg-beige/70 px-3.5 py-2.5 text-sm text-muted cursor-not-allowed"
+          />
+        </div>
+      )}
+
       <div>
         <label htmlFor="profile-name" className="block text-xs font-medium text-foreground mb-1.5">
           Full Name
@@ -385,7 +557,8 @@ export function ProfileForm({
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           required
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-chocolate focus:outline-none"
+          placeholder="Enter full name"
+          className="w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 
@@ -398,8 +571,8 @@ export function ProfileForm({
           type="tel"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          placeholder="+919876543210"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          placeholder="Enter phone number"
+          className="w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 
@@ -408,8 +581,8 @@ export function ProfileForm({
           role={status.type === "err" ? "alert" : "status"}
           className={
             status.type === "err"
-              ? "text-xs text-[#8A2C2C]"
-              : "text-xs text-foreground"
+              ? "rounded-[6px] bg-[#F6EAE7] px-3 py-2 text-xs text-[#8A2C2C]"
+              : "rounded-[6px] bg-white px-3 py-2 text-xs font-medium text-chocolate ring-1 ring-taupe/30"
           }
         >
           {status.text}
@@ -419,7 +592,7 @@ export function ProfileForm({
       <button
         type="submit"
         disabled={isPending}
-        className="rounded-[5px] bg-chocolate px-5 py-2.5 text-xs sm:text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60"
+        className="w-full sm:w-auto rounded-[6px] bg-chocolate px-6 py-2.5 text-xs sm:text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60"
       >
         {isPending ? "Saving..." : "Save Profile"}
       </button>
@@ -435,9 +608,10 @@ export function SignOutButton() {
       type="button"
       disabled={isPending}
       onClick={() => startTransition(() => signOutAction())}
-      className="rounded-[5px] border border-border-strong px-4 py-2 text-xs font-medium text-foreground hover:border-chocolate hover:text-chocolate transition-colors disabled:opacity-60"
+      className="inline-flex items-center gap-2 rounded-[6px] bg-white px-4 py-2.5 text-xs font-medium text-foreground ring-1 ring-taupe/45 hover:bg-chocolate hover:text-cream-light hover:ring-chocolate transition-colors disabled:opacity-60 cursor-pointer"
     >
-      {isPending ? "Signing Out..." : "Sign Out"}
+      <LogOut className="h-3.5 w-3.5" />
+      <span>{isPending ? "Signing Out..." : "Sign Out"}</span>
     </button>
   );
 }
