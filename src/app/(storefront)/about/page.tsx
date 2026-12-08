@@ -3,8 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
-import { getAboutPageConfig } from "@/lib/catalog";
+import {
+  getAboutPageConfig,
+  getPromoBannersConfig,
+  queryActiveProducts,
+} from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
+import { AboutPageSkeleton } from "@/components/ui/Skeleton";
 
 export const metadata: Metadata = {
   title: "About",
@@ -13,7 +18,10 @@ export const metadata: Metadata = {
 };
 
 async function AboutContent() {
-  const about = await getAboutPageConfig();
+  const [about, promoBanners] = await Promise.all([
+    getAboutPageConfig(),
+    getPromoBannersConfig(),
+  ]);
 
   if (!about) {
     return (
@@ -29,7 +37,21 @@ async function AboutContent() {
     );
   }
 
-  const imageUrl = optimizeCloudinaryUrl(about.imageUrl, 1200);
+  let imageUrl =
+    optimizeCloudinaryUrl(about.imageUrl, 1200) ??
+    optimizeCloudinaryUrl(promoBanners?.featured?.imageUrl, 1200);
+
+  if (!imageUrl) {
+    const { items } = await queryActiveProducts({
+      featuredOnly: true,
+      sort: "featured",
+      page: 1,
+      pageSize: 4,
+    });
+    const fallbackProductImg = items.find((p) => p.images.length > 0)?.images[0]
+      ?.cloudinary_url;
+    imageUrl = optimizeCloudinaryUrl(fallbackProductImg, 1200);
+  }
 
   return (
     <>
@@ -69,8 +91,9 @@ async function AboutContent() {
                 src={imageUrl}
                 alt={about.imageAlt || about.headline}
                 fill
+                priority
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover"
+                className="object-cover object-top"
               />
             </div>
           </div>
@@ -103,11 +126,7 @@ async function AboutContent() {
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
-      <Suspense
-        fallback={
-          <div className="py-12 text-sm text-muted">Loading story...</div>
-        }
-      >
+      <Suspense fallback={<AboutPageSkeleton />}>
         <AboutContent />
       </Suspense>
     </div>

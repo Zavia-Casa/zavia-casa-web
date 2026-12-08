@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { CheckoutSkeleton } from "@/components/ui/Skeleton";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import type { UserAddressRecord } from "@/actions/addresses";
 import { CheckoutForm } from "@/components/storefront/CheckoutForm";
 
 export const metadata: Metadata = {
@@ -17,17 +18,29 @@ async function CheckoutLoader() {
   const user = await getAuthenticatedUser();
   let fullName = "";
   let phone = "";
+  let savedAddresses: UserAddressRecord[] = [];
 
   if (user) {
     const supabase = await createClient();
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("full_name, phone")
-      .eq("id", user.id)
-      .maybeSingle();
+    const [{ data: profile }, { data: addresses }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("full_name, phone")
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("user_addresses")
+        .select(
+          "id, label, full_name, phone, address_line1, landmark, city, district, state, postal_code, is_default"
+        )
+        .eq("user_id", user.id)
+        .order("is_default", { ascending: false })
+        .order("created_at", { ascending: false }),
+    ]);
 
     fullName = profile?.full_name ?? "";
     phone = profile?.phone ?? "";
+    savedAddresses = addresses ?? [];
   }
 
   return (
@@ -35,20 +48,22 @@ async function CheckoutLoader() {
       initialFullName={fullName}
       initialEmail={user?.email ?? ""}
       initialPhone={phone}
+      savedAddresses={savedAddresses}
     />
   );
 }
 
 export default function CheckoutPage() {
   return (
-    <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-      <div className="border-b border-border pb-6 mb-8">
+    <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-20 lg:pb-12">
+      <div className="pb-6 mb-7">
         <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
           Secure Checkout
         </p>
-        <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-normal text-foreground">
+        <h1 className="mt-1.5 font-serif text-3xl sm:text-4xl font-normal text-foreground">
           Shipping &amp; Order Review
         </h1>
+        <div className="mt-5 h-px w-full bg-sand" />
       </div>
 
       <Suspense fallback={<CheckoutSkeleton />}>

@@ -44,7 +44,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   if (!user && pathname.startsWith("/admin") && pathname !== "/admin/login") {
     const adminLoginUrl = request.nextUrl.clone();
     adminLoginUrl.pathname = "/admin/login";
-    adminLoginUrl.searchParams.set("redirectTo", pathname);
+    adminLoginUrl.search = "";
     return NextResponse.redirect(adminLoginUrl);
   }
 

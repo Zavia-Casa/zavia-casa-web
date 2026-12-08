@@ -587,6 +587,41 @@ export function OrderDetailSkeleton() {
   );
 }
 
+/** About page skeleton matching the 2-column story intro + 3-column pillars. */
+export function AboutPageSkeleton() {
+  return (
+    <div className="space-y-12">
+      <LoadingLabel label="Loading story" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div className="lg:col-span-6 space-y-4">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-10 sm:h-12 w-4/5" />
+          <div className="space-y-2.5 pt-1">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-11/12" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+          <div className="pt-2">
+            <Skeleton className="h-11 w-44 rounded-[5px]" />
+          </div>
+        </div>
+        <div className="lg:col-span-6">
+          <Skeleton className="aspect-[4/3] w-full rounded-[8px]" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-10">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="rounded-[8px] bg-ivory/60 p-6 space-y-3">
+            <Skeleton className="h-7 w-36" />
+            <Skeleton className="h-3.5 w-full" />
+            <Skeleton className="h-3.5 w-5/6" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Generic content page: heading + a few content blocks. */
 export function ContentSkeleton({ label = "Loading" }: { label?: string }) {
   return (
