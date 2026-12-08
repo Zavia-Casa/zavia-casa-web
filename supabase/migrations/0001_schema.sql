@@ -222,6 +222,28 @@ CREATE TABLE IF NOT EXISTS public.product_images (
   created_at timestamptz NOT NULL DEFAULT timezone('utc', now())
 );
 
+-- User Saved Shipping Addresses
+CREATE TABLE IF NOT EXISTS public.user_addresses (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  label text NOT NULL DEFAULT 'Home',
+  full_name text NOT NULL,
+  phone text NOT NULL,
+  address_line1 text NOT NULL,
+  landmark text,
+  city text NOT NULL,
+  district text NOT NULL,
+  state text NOT NULL,
+  postal_code text NOT NULL,
+  is_default boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  updated_at timestamptz NOT NULL DEFAULT timezone('utc', now())
+);
+
+CREATE TRIGGER trg_user_addresses_updated_at
+  BEFORE UPDATE ON public.user_addresses
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 -- Authenticated Shopping Cart Items
 CREATE TABLE IF NOT EXISTS public.cart_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -431,6 +453,9 @@ CREATE INDEX IF NOT EXISTS idx_product_variants_size_id
 CREATE INDEX IF NOT EXISTS idx_product_variants_color_id
   ON public.product_variants (color_id);
 
+CREATE INDEX IF NOT EXISTS idx_user_addresses_user_id
+  ON public.user_addresses (user_id, is_default DESC, created_at DESC);
+
 CREATE INDEX IF NOT EXISTS idx_cart_items_user_id
   ON public.cart_items (user_id);
 
@@ -490,6 +515,7 @@ ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_features ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_images ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_variants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_addresses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cart_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
@@ -610,6 +636,23 @@ CREATE POLICY "product_variants_admin_all"
   ON public.product_variants FOR ALL TO authenticated
   USING (public.is_admin()) WITH CHECK (public.is_admin());
 
+-- User Addresses
+CREATE POLICY "user_addresses_select_own"
+  ON public.user_addresses FOR SELECT TO authenticated
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "user_addresses_insert_own"
+  ON public.user_addresses FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "user_addresses_update_own"
+  ON public.user_addresses FOR UPDATE TO authenticated
+  USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "user_addresses_delete_own"
+  ON public.user_addresses FOR DELETE TO authenticated
+  USING (auth.uid() = user_id);
+
 -- Cart Items
 CREATE POLICY "cart_items_select_own"
   ON public.cart_items FOR SELECT TO authenticated
@@ -725,7 +768,7 @@ GRANT SELECT ON
 TO anon, authenticated;
 
 GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.cart_items TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_addresses, public.cart_items TO authenticated;
 GRANT SELECT ON
   public.admin_users,
   public.orders,

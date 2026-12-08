@@ -2,21 +2,25 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Lock } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import { adminSignInAction } from "@/actions/auth";
+import { ForgotPasswordForm } from "@/components/storefront/AuthForms";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { sanitizeInternalRedirectPath } from "@/lib/utils";
 
 export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [mode, setMode] = useState<"login" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     startTransition(async () => {
       const result = await adminSignInAction({ email, password });
       if (!result.success) {
@@ -38,8 +42,39 @@ export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
     });
   }
 
+  if (mode === "forgot") {
+    return (
+      <div>
+        <ForgotPasswordForm
+          scope="admin"
+          initialEmail={email}
+          onSuccess={(msg) => {
+            setNotice(msg);
+            setTimeout(() => setMode("login"), 1200);
+          }}
+        />
+        <div className="mt-5 text-center">
+          <button
+            type="button"
+            onClick={() => setMode("login")}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-chocolate transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Admin Sign In</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      {notice && (
+        <p className="rounded-[6px] bg-white p-3 text-xs text-chocolate ring-1 ring-taupe/35">
+          {notice}
+        </p>
+      )}
+
       <div>
         <label
           htmlFor="admin-login-email"
@@ -55,17 +90,30 @@ export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
           onChange={(e) => setEmail(e.target.value)}
           required
           placeholder="Enter email"
-          className="w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
+          className="w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 
       <div>
-        <label
-          htmlFor="admin-login-password"
-          className="block text-xs font-medium text-foreground mb-1.5"
-        >
-          Password
-        </label>
+        <div className="flex items-center justify-between mb-1.5">
+          <label
+            htmlFor="admin-login-password"
+            className="block text-xs font-medium text-foreground"
+          >
+            Password
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setNotice(null);
+              setMode("forgot");
+            }}
+            className="text-[11px] text-muted hover:text-chocolate underline underline-offset-4 cursor-pointer"
+          >
+            Forgot password?
+          </button>
+        </div>
         <PasswordInput
           id="admin-login-password"
           autoComplete="current-password"
@@ -73,7 +121,7 @@ export function AdminLoginForm({ redirectTo }: { redirectTo?: string }) {
           onChange={(e) => setPassword(e.target.value)}
           required
           placeholder="Enter password"
-          className="w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:ring-2 focus:ring-chocolate/30 focus:outline-none"
+          className="w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/35 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
         />
       </div>
 

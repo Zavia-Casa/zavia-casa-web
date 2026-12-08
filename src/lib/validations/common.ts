@@ -39,7 +39,10 @@ export const slugSchema = z
 
 export const phoneSchema = z
   .string()
-  .transform((v) => sanitizeText(v).replace(/\s+/g, ""))
+  .transform((v) => {
+    const cleaned = sanitizeText(v).replace(/[\s()-]+/g, "");
+    return /^0\d{10}$/.test(cleaned) ? cleaned.slice(1) : cleaned;
+  })
   .pipe(
     z
       .string()

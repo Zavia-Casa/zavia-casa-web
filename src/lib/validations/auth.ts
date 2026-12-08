@@ -17,7 +17,27 @@ export const registerSchema = z.object({
 
 export const forgotPasswordSchema = z.object({
   email: emailSchema,
+  scope: z.enum(["customer", "admin"]).default("customer"),
 });
+
+export const resetPasswordWithOtpSchema = z
+  .object({
+    email: emailSchema,
+    otp: z
+      .string()
+      .trim()
+      .regex(/^\d{6,8}$/, "Please enter the 6-digit OTP sent to your email"),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .max(128, "Password is too long"),
+    confirmPassword: z.string(),
+    scope: z.enum(["customer", "admin"]).default("customer"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
 
 export const resetPasswordSchema = z
   .object({
