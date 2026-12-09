@@ -1,9 +1,28 @@
 import Link from "next/link";
-import { getAnnouncementBarConfig } from "@/lib/catalog";
+import {
+  getAnnouncementBarConfig,
+  getShippingConfig,
+} from "@/lib/catalog";
+import { formatMoney } from "@/lib/utils";
 
 export async function AnnouncementBar() {
-  const config = await getAnnouncementBarConfig();
-  if (!config || (config.messages.length === 0 && config.links.length === 0)) {
+  const [config, shippingConfig] = await Promise.all([
+    getAnnouncementBarConfig(),
+    getShippingConfig(),
+  ]);
+
+  const shippingMessage = shippingConfig
+    ? shippingConfig.freeShippingThresholdPaise > 0
+      ? `Free Shipping on Orders Over ${formatMoney(
+          shippingConfig.freeShippingThresholdPaise,
+          "INR"
+        )}`
+      : "Free Shipping on All Orders"
+    : null;
+
+  const links = config?.links ?? [];
+
+  if (!shippingMessage && links.length === 0) {
     return null;
   }
 
@@ -13,23 +32,16 @@ export async function AnnouncementBar() {
         {/* Left spacer on desktop so center text stays centered */}
         <div className="hidden lg:block w-36" aria-hidden="true" />
 
-        {/* Center shipping & returns notice */}
-        <p className="flex items-center gap-2.5 sm:gap-3.5 text-center truncate font-normal tracking-wide">
-          {config.messages.map((message, idx) => (
-            <span key={`${message}-${idx}`} className="inline-flex items-center gap-2.5 sm:gap-3.5">
-              {idx > 0 && (
-                <span className="text-taupe/60" aria-hidden="true">
-                  |
-                </span>
-              )}
-              <span>{message}</span>
-            </span>
-          ))}
-        </p>
+        {/* Center live shipping notice */}
+        {shippingMessage && (
+          <p className="flex items-center gap-2.5 sm:gap-3.5 text-center truncate font-normal tracking-wide">
+            <span>{shippingMessage}</span>
+          </p>
+        )}
 
         {/* Right utility links (desktop only) */}
         <div className="hidden lg:flex items-center gap-5 w-36 justify-end text-cream-light/75">
-          {config.links.map((link) => (
+          {links.map((link) => (
             <Link
               key={`${link.label}-${link.href}`}
               href={link.href}

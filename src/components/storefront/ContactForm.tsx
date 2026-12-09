@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CheckCircle2, Send } from "lucide-react";
 import { z } from "zod";
 import { emailSchema, sanitizedString } from "@/lib/validations/common";
 
@@ -19,6 +20,9 @@ export function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const inputClass =
+    "w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none transition-shadow";
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const parsed = contactSchema.safeParse({ name, email, subject, message });
@@ -36,19 +40,24 @@ export function ContactForm() {
 
   if (submitted) {
     return (
-      <div className="rounded-[8px] border border-border-strong bg-ivory p-6 text-sm text-foreground">
-        <p className="font-serif text-xl">Message received</p>
-        <p className="mt-2 text-muted">
+      <div className="rounded-[8px] bg-white p-6 sm:p-8 text-center space-y-3 ring-1 ring-taupe/30">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-ivory text-chocolate">
+          <CheckCircle2 className="h-5 w-5" />
+        </div>
+        <p className="font-serif text-2xl text-foreground">Message received</p>
+        <p className="text-sm text-muted max-w-sm mx-auto">
           Thank you for reaching out to Zavia Casa. Our care team responds within
           24 business hours.
         </p>
-        <button
-          type="button"
-          onClick={() => setSubmitted(false)}
-          className="mt-4 rounded-[5px] bg-chocolate px-4 py-2 text-xs font-medium text-cream-light"
-        >
-          Send another message
-        </button>
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={() => setSubmitted(false)}
+            className="rounded-[6px] bg-chocolate px-5 py-2.5 text-xs font-medium text-cream-light hover:bg-espresso transition-colors cursor-pointer"
+          >
+            Send another message
+          </button>
+        </div>
       </div>
     );
   }
@@ -57,8 +66,11 @@ export function ContactForm() {
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="contact-name" className="block text-xs font-medium text-foreground mb-1.5">
-            Full Name
+          <label
+            htmlFor="contact-name"
+            className="block text-xs font-medium text-foreground mb-1.5"
+          >
+            Full Name *
           </label>
           <input
             id="contact-name"
@@ -66,13 +78,16 @@ export function ContactForm() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            placeholder="Your name"
-            className="w-full rounded-[5px] border border-border-strong/70 bg-cream-light px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+            placeholder="Enter your full name"
+            className={inputClass}
           />
         </div>
         <div>
-          <label htmlFor="contact-email" className="block text-xs font-medium text-foreground mb-1.5">
-            Email Address
+          <label
+            htmlFor="contact-email"
+            className="block text-xs font-medium text-foreground mb-1.5"
+          >
+            Email Address *
           </label>
           <input
             id="contact-email"
@@ -80,15 +95,18 @@ export function ContactForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            placeholder="you@example.com"
-            className="w-full rounded-[5px] border border-border-strong/70 bg-cream-light px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+            placeholder="Enter email address"
+            className={inputClass}
           />
         </div>
       </div>
 
       <div>
-        <label htmlFor="contact-subject" className="block text-xs font-medium text-foreground mb-1.5">
-          Subject
+        <label
+          htmlFor="contact-subject"
+          className="block text-xs font-medium text-foreground mb-1.5"
+        >
+          Subject *
         </label>
         <input
           id="contact-subject"
@@ -96,37 +114,44 @@ export function ContactForm() {
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
           required
-          placeholder="Order inquiry, sizing, returns..."
-          className="w-full rounded-[5px] border border-border-strong/70 bg-cream-light px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          placeholder="Enter subject"
+          className={inputClass}
         />
       </div>
 
       <div>
-        <label htmlFor="contact-message" className="block text-xs font-medium text-foreground mb-1.5">
-          Message
+        <label
+          htmlFor="contact-message"
+          className="block text-xs font-medium text-foreground mb-1.5"
+        >
+          Message *
         </label>
         <textarea
           id="contact-message"
-          rows={4}
+          rows={5}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           required
-          placeholder="How can we assist you?"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-cream-light px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+          placeholder="Enter your message"
+          className={inputClass}
         />
       </div>
 
       {error && (
-        <p className="text-xs text-[#8A2C2C]" role="alert">
+        <p
+          className="rounded-[6px] bg-[#FDF4F4] px-3.5 py-2 text-xs text-[#8A2C2C] ring-1 ring-[#8A2C2C]/25"
+          role="alert"
+        >
           {error}
         </p>
       )}
 
       <button
         type="submit"
-        className="rounded-[5px] bg-chocolate px-6 py-2.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors"
+        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-[6px] bg-chocolate px-6 py-3 text-sm font-medium text-cream-light hover:bg-espresso transition-colors cursor-pointer"
       >
-        Send Message
+        <Send className="h-4 w-4" />
+        <span>Send Message</span>
       </button>
     </form>
   );

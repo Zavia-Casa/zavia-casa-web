@@ -65,7 +65,7 @@ async function CheckoutLoader() {
 
 export default function CheckoutPage() {
   return (
-    <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-20 lg:pb-12">
+    <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-6 sm:py-12">
       <div className="pb-6 mb-7">
         <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
           WhatsApp Order Checkout
