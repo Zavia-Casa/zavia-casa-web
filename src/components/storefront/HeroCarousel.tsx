@@ -52,7 +52,7 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
             <div
               key={slide.id}
               aria-hidden={slideIdx !== safeIndex}
-              className="relative w-full shrink-0 min-h-[300px] sm:min-h-[380px] lg:min-h-[430px] flex items-center"
+              className="relative w-full shrink-0 min-h-[460px] sm:min-h-[400px] lg:min-h-[430px] flex items-center"
             >
               {slide.imageUrl && (
                 <div className="absolute inset-0">

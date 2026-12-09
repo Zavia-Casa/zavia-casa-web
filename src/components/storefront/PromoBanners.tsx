@@ -51,18 +51,14 @@ export async function NewArrivalsBanner() {
                 sizes="(max-width: 1024px) 100vw, 340px"
                 className="object-cover object-top"
               />
-              <div
-                className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/40 via-55% to-transparent"
-                aria-hidden="true"
-              />
             </div>
 
             <div className="relative z-10 px-6 py-7 sm:px-7 lg:px-6">
-              <h2 className="font-serif text-[28px] sm:text-[34px] lg:text-[32px] leading-[1.12] font-normal text-cream-light">
+              <h2 className="font-serif text-[28px] sm:text-[34px] lg:text-[32px] leading-[1.12] font-normal text-white drop-shadow-sm">
                 {featured.title}
               </h2>
               {featured.subtitle && (
-                <p className="mt-2 text-[13px] sm:text-[14px] leading-relaxed text-cream-light/90 max-w-xs">
+                <p className="mt-2 text-[13px] sm:text-[14px] leading-relaxed text-white/95 max-w-xs drop-shadow-sm">
                   {featured.subtitle}
                 </p>
               )}
@@ -70,7 +66,7 @@ export async function NewArrivalsBanner() {
                 <div className="mt-4">
                   <Link
                     href={featured.ctaHref}
-                    className="inline-flex items-center gap-2 rounded-[5px] bg-cream-light px-5 py-2.5 text-[12.5px] sm:text-[13px] font-medium text-espresso hover:bg-ivory transition-colors"
+                    className="inline-flex items-center gap-2 rounded-[5px] bg-white px-5 py-2.5 text-[12.5px] sm:text-[13px] font-medium text-espresso hover:bg-ivory transition-colors"
                   >
                     <span>{featured.ctaLabel}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
