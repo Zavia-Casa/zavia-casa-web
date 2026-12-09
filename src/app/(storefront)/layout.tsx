@@ -3,10 +3,10 @@ import { AnnouncementBar } from "@/components/storefront/AnnouncementBar";
 import { Header } from "@/components/storefront/Header";
 import { Footer } from "@/components/storefront/Footer";
 import { FooterVisibility } from "@/components/storefront/FooterVisibility";
-import { MobileBottomNav } from "@/components/storefront/MobileBottomNav";
 import { CartProvider } from "@/components/storefront/CartProvider";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
 import { AuthModalProvider } from "@/components/storefront/AuthModalProvider";
+import { PreIntroSplash } from "@/components/storefront/PreIntroSplash";
 import { getNavigationCategoriesWithProducts } from "@/lib/catalog";
 
 async function StorefrontHeader() {
@@ -23,6 +23,7 @@ export default function StorefrontLayout({
     <AuthModalProvider>
       <CartProvider>
         <div className="min-h-screen flex flex-col bg-background text-foreground">
+          <PreIntroSplash />
           <Suspense fallback={null}>
             <AnnouncementBar />
           </Suspense>
@@ -34,9 +35,6 @@ export default function StorefrontLayout({
             <FooterVisibility>
               <Footer />
             </FooterVisibility>
-          </Suspense>
-          <Suspense fallback={null}>
-            <MobileBottomNav />
           </Suspense>
           <CartDrawer />
         </div>

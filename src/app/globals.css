@@ -276,3 +276,63 @@ h1, h2, h3, h4, .font-serif {
 .zc-category-marquee-wrapper:hover .zc-category-marquee {
   animation-play-state: paused;
 }
+
+/* First-load luxury brand pre-intro animations */
+html.zc-intro-done .zc-pre-intro {
+  display: none !important;
+}
+
+@keyframes zc-intro-logo-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes zc-intro-line-expand {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes zc-intro-tagline-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.zc-intro-logo {
+  animation: zc-intro-logo-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.zc-intro-line {
+  transform-origin: center;
+  animation: zc-intro-line-expand 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+
+.zc-intro-tagline {
+  animation: zc-intro-tagline-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+}
+
+/* Prevent iOS Safari auto-zoom when focusing form inputs on mobile */
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

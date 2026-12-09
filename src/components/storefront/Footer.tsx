@@ -30,9 +30,9 @@ export async function Footer() {
   const social = footerConfig?.socialLinks;
 
   return (
-    <footer className="bg-ivory text-foreground pb-20 lg:pb-0">
-      <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-12 pb-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-10 border-b border-border">
+    <footer className="bg-ivory text-foreground">
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-10 pb-6 sm:pt-12 sm:pb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-5 sm:pb-10 border-b border-border">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-4">
             <BrandLogo size="lg" />
@@ -172,24 +172,9 @@ export async function Footer() {
           </div>
         </div>
 
-        {/* Bottom Copyright & Payment Methods */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
+        {/* Bottom Copyright */}
+        <div className="pt-4 sm:pt-6 flex items-center justify-center text-center text-xs text-muted">
           <p>{footerConfig?.copyright || "© Zavia Casa. All Rights Reserved."}</p>
-
-          <div
-            className="flex flex-wrap items-center justify-center gap-2.5"
-            aria-label="Ordering and payment options"
-          >
-            <span className="px-2.5 py-1 rounded border border-border bg-[#25D366]/15 text-[10px] font-semibold text-[#128C7E]">
-              WhatsApp Order
-            </span>
-            <span className="px-2 py-1 rounded border border-border bg-white text-[10px] font-semibold text-[#003087]">
-              UPI
-            </span>
-            <span className="px-2 py-1 rounded border border-border bg-white text-[10px] font-medium text-foreground">
-              Bank Transfer
-            </span>
-          </div>
         </div>
       </div>
     </footer>
