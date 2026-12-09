@@ -64,10 +64,6 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
                     sizes="(max-width: 768px) 100vw, 1320px"
                     className="object-cover object-[72%_20%] sm:object-right-top"
                   />
-                  <div
-                    className="absolute inset-0 bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/85 via-45% to-transparent"
-                    aria-hidden="true"
-                  />
                 </div>
               )}
 

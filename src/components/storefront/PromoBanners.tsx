@@ -136,14 +136,6 @@ export async function DualPromoBanners() {
                         : "object-cover object-right -scale-x-100 lg:scale-x-100"
                     }
                   />
-                  <div
-                    className={
-                      flipOnMobile
-                        ? "absolute inset-0 bg-gradient-to-l lg:bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/90 via-50% to-transparent"
-                        : "absolute inset-0 bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/90 via-50% to-transparent"
-                    }
-                    aria-hidden="true"
-                  />
                 </div>
               )}
 
