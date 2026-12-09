@@ -28,6 +28,9 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   );
 
   const firstAvailable =
+    product.variants.find(
+      (v) => v.is_active && v.stock_quantity > 0 && (v.images?.length ?? 0) > 0
+    ) ??
     product.variants.find((v) => v.is_active && v.stock_quantity > 0) ??
     product.variants[0];
 
