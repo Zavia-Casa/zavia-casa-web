@@ -55,9 +55,9 @@ export function HeroSectionSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="mx-auto max-w-[1320px] px-3 sm:px-6 lg:px-8 pt-2 sm:pt-4"
+      className="mx-auto max-w-[1320px] px-0 sm:px-6 lg:px-8 pt-0 sm:pt-4"
     >
-      <div className="relative overflow-hidden rounded-[8px] bg-[#EFE7DD] min-h-[300px] sm:min-h-[380px] lg:min-h-[430px] flex items-center">
+      <div className="relative overflow-hidden rounded-none sm:rounded-[8px] bg-[#EFE7DD] min-h-[460px] sm:min-h-[400px] lg:min-h-[430px] flex items-center">
         <div className="relative z-10 w-full px-5 py-10 sm:px-10 lg:px-14 max-w-[75%] sm:max-w-lg lg:max-w-xl space-y-4">
           <div className="space-y-2.5">
             <Skeleton className="h-8 sm:h-11 lg:h-12 w-3/4" />

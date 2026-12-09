@@ -32,9 +32,7 @@ export async function NewArrivalsBanner() {
 
   if (!featured && products.length === 0) return null;
 
-  const imageUrl = featured
-    ? optimizeCloudinaryUrl(featured.imageUrl, 900)
-    : null;
+  const imageUrl = "/images/new%20arrival.png";
 
   return (
     <section
@@ -44,37 +42,31 @@ export async function NewArrivalsBanner() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
         {/* Left (Desktop) / Top (Mobile): Compact New Arrivals Card */}
         {featured && (
-          <div className="lg:col-span-3 relative overflow-hidden rounded-[8px] border border-border bg-[#EFE7DD] min-h-[210px] lg:min-h-full flex items-center">
-            {imageUrl && (
-              <div className="absolute inset-0">
-                <Image
-                  src={imageUrl}
-                  alt={featured.imageAlt || featured.title}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 340px"
-                  className="object-cover object-right opacity-95"
-                />
-                <div
-                  className="absolute inset-0 bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/92 via-65% to-[#EFE7DD]/55"
-                  aria-hidden="true"
-                />
-              </div>
-            )}
+          <div className="lg:col-span-3 relative overflow-hidden rounded-[8px] border border-border bg-espresso min-h-[260px] lg:min-h-full flex items-end">
+            <div className="absolute inset-0">
+              <Image
+                src={imageUrl}
+                alt={featured.imageAlt || featured.title}
+                fill
+                sizes="(max-width: 1024px) 100vw, 340px"
+                className="object-cover object-top"
+              />
+            </div>
 
-            <div className="relative z-10 px-6 py-8 sm:px-8 lg:px-7">
-              <h2 className="font-serif text-[28px] sm:text-[34px] lg:text-[32px] leading-[1.12] font-normal text-foreground">
+            <div className="relative z-10 px-6 py-7 sm:px-7 lg:px-6">
+              <h2 className="font-serif text-[28px] sm:text-[34px] lg:text-[32px] leading-[1.12] font-normal text-white drop-shadow-sm">
                 {featured.title}
               </h2>
               {featured.subtitle && (
-                <p className="mt-2.5 text-[13px] sm:text-[14px] leading-relaxed text-foreground/80 max-w-xs">
+                <p className="mt-2 text-[13px] sm:text-[14px] leading-relaxed text-white/95 max-w-xs drop-shadow-sm">
                   {featured.subtitle}
                 </p>
               )}
               {featured.ctaLabel && featured.ctaHref && (
-                <div className="mt-5">
+                <div className="mt-4">
                   <Link
                     href={featured.ctaHref}
-                    className="inline-flex items-center gap-2 rounded-[5px] bg-chocolate px-5 py-2.5 text-[12.5px] sm:text-[13px] font-medium text-cream-light hover:bg-espresso transition-colors"
+                    className="inline-flex items-center gap-2 rounded-[5px] bg-white px-5 py-2.5 text-[12.5px] sm:text-[13px] font-medium text-espresso hover:bg-ivory transition-colors"
                   >
                     <span>{featured.ctaLabel}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -139,8 +131,8 @@ export async function DualPromoBanners() {
                   <div
                     className={
                       flipOnMobile
-                        ? "absolute inset-0 bg-gradient-to-l lg:bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/90 via-50% to-transparent"
-                        : "absolute inset-0 bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/90 via-50% to-transparent"
+                        ? "absolute inset-0 bg-gradient-to-l from-[#EFE7DD]/80 via-[#EFE7DD]/40 via-40% to-transparent lg:bg-gradient-to-r"
+                        : "absolute inset-0 bg-gradient-to-r from-[#EFE7DD]/80 via-[#EFE7DD]/40 via-40% to-transparent"
                     }
                     aria-hidden="true"
                   />

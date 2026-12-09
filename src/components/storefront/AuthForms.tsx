@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, KeyRound, LogOut, Mail } from "lucide-react";
 import { sanitizeInternalRedirectPath } from "@/lib/utils";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { createClient } from "@/lib/supabase/client";
 import {
   signInAction,
   signUpAction,
@@ -607,7 +608,16 @@ export function SignOutButton() {
     <button
       type="button"
       disabled={isPending}
-      onClick={() => startTransition(() => signOutAction())}
+      onClick={() =>
+        startTransition(async () => {
+          try {
+            await createClient().auth.signOut();
+          } catch {
+            // Ignore client sign-out error; server action clears session cookies.
+          }
+          await signOutAction();
+        })
+      }
       className="inline-flex items-center gap-2 rounded-[6px] bg-white px-4 py-2.5 text-xs font-medium text-foreground ring-1 ring-taupe/45 hover:bg-chocolate hover:text-cream-light hover:ring-chocolate transition-colors disabled:opacity-60 cursor-pointer"
     >
       <LogOut className="h-3.5 w-3.5" />

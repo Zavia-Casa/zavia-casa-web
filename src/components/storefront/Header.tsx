@@ -25,6 +25,8 @@ const MOBILE_NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Shop All", href: "/shop" },
   { label: "Collections", href: "/collections" },
+  { label: "Shopping Bag", href: "/cart" },
+  { label: "Track Order", href: "/orders/track" },
   { label: "About Zavia Casa", href: "/about" },
   { label: "Contact & Help", href: "/contact" },
 ] as const;
@@ -206,7 +208,7 @@ export function Header({ categories }: HeaderProps) {
             type="button"
             onClick={openDrawer}
             aria-label={`Shopping bag with ${cartCount} items`}
-            className="hidden lg:inline-flex relative p-1 text-foreground hover:text-chocolate transition-colors"
+            className="inline-flex relative p-1 text-foreground hover:text-chocolate transition-colors"
           >
             <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.6} />
             <span className="absolute -top-1 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-chocolate text-cream-light text-[10px] font-medium flex items-center justify-center leading-none">

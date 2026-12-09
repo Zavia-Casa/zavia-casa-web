@@ -405,7 +405,7 @@ async function AccountContent() {
 
 export default function AccountPage() {
   return (
-    <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-20 lg:pb-12">
+    <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:py-12">
       <Suspense fallback={<AccountSkeleton />}>
         <AccountContent />
       </Suspense>

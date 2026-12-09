@@ -82,6 +82,8 @@ export async function updateShippingConfigAction(input: {
       throw new ValidationError("Unable to save shipping configuration.");
     }
 
+    updateTag("settings");
+    revalidatePath("/", "layout");
     revalidatePath("/admin/settings");
     revalidatePath("/checkout");
     revalidatePath("/cart");

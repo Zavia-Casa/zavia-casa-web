@@ -103,7 +103,9 @@ async function hydrateCatalogProducts(
       .from("product_variants")
       .select("id, product_id, sku, size, color, stock_quantity, is_active")
       .in("product_id", productIds)
-      .eq("is_active", true),
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true }),
   ]);
 
   const imagesByProduct = new Map<string, CatalogProductImage[]>();
@@ -302,6 +304,7 @@ async function getSiteSettingRecord(
 export async function getShippingConfig(): Promise<ShippingConfig | null> {
   "use cache";
   cacheLife("minutes");
+  cacheTag("settings");
 
   const value = await getSiteSettingRecord("shipping_config");
   if (!value) return null;
@@ -324,6 +327,7 @@ export async function getShippingConfig(): Promise<ShippingConfig | null> {
 export async function getAnnouncementBarConfig(): Promise<AnnouncementBarConfig | null> {
   "use cache";
   cacheLife("minutes");
+  cacheTag("settings");
 
   const value = await getSiteSettingRecord("announcement_bar");
   if (!value) return null;
@@ -950,7 +954,8 @@ export async function getActiveProductBySlug(
         )
         .eq("product_id", product.id)
         .eq("is_active", true)
-        .order("size", { ascending: true }),
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true }),
       supabase
         .from("product_features")
         .select("id, feature_key, feature_value, display_order")
