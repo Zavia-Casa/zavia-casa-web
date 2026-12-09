@@ -7,7 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import {
   ForgotPasswordForm,
@@ -39,7 +39,6 @@ export function useAuthModal() {
 }
 
 export function AuthModalProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<AuthModalMode>("login");
   const [redirectTo, setRedirectTo] = useState<string | undefined>(undefined);
@@ -65,6 +64,8 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     let unsubscribe: (() => void) | undefined;
 
+    syncAuthState();
+
     try {
       const supabase = createClient();
       const { data: listener } = supabase.auth.onAuthStateChange(
@@ -77,15 +78,17 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
       // Supabase public env not configured; default to unauthenticated.
     }
 
+    const handleFocus = () => {
+      if (active) syncAuthState();
+    };
+    window.addEventListener("focus", handleFocus);
+
     return () => {
       active = false;
       unsubscribe?.();
+      window.removeEventListener("focus", handleFocus);
     };
-  }, []);
-
-  useEffect(() => {
-    syncAuthState();
-  }, [pathname, syncAuthState]);
+  }, [syncAuthState]);
 
   const openAuthModal = useCallback(
     (nextMode: AuthModalMode = "login", nextRedirectTo?: string) => {
