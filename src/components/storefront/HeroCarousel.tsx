@@ -38,11 +38,11 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
     <section
       aria-label="Featured collection"
       aria-roledescription={count > 1 ? "carousel" : undefined}
-      className="mx-auto max-w-[1320px] px-3 sm:px-6 lg:px-8 pt-2 sm:pt-4"
+      className="mx-auto max-w-[1320px] px-0 sm:px-6 lg:px-8 pt-0 sm:pt-4"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      <div className="zc-page-enter relative overflow-hidden rounded-[8px] border border-border bg-[#EFE7DD]">
+      <div className="zc-page-enter relative overflow-hidden rounded-none sm:rounded-[8px] border border-border bg-[#EFE7DD]">
         {/* Slides Track */}
         <div
           className="flex transition-transform duration-700 ease-out"
@@ -63,10 +63,6 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
                     priority={slideIdx === 0}
                     sizes="(max-width: 768px) 100vw, 1320px"
                     className="object-cover object-[72%_20%] sm:object-right-top"
-                  />
-                  <div
-                    className="absolute inset-0 bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/85 via-45% to-transparent"
-                    aria-hidden="true"
                   />
                 </div>
               )}

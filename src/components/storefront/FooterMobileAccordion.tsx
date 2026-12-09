@@ -24,7 +24,7 @@ export function FooterMobileAccordion({ columns }: FooterMobileAccordionProps) {
   return (
     <div className="sm:hidden flex flex-col">
       <div className="h-px bg-taupe/40" />
-      {columns.map((col) => {
+      {columns.map((col, idx) => {
         const isOpen = openTitle === col.title;
         const panelId = `footer-accordion-${col.title.toLowerCase().replace(/\s+/g, "-")}`;
 
@@ -73,7 +73,7 @@ export function FooterMobileAccordion({ columns }: FooterMobileAccordionProps) {
               </div>
             </div>
 
-            <div className="h-px bg-taupe/40" />
+            {idx < columns.length - 1 && <div className="h-px bg-taupe/40" />}
           </div>
         );
       })}

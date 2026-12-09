@@ -7,6 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import {
   ForgotPasswordForm,
@@ -22,6 +23,7 @@ interface AuthModalContextValue {
   isOpen: boolean;
   mode: AuthModalMode;
   isAuthenticated: boolean;
+  setAuthenticated: (authenticated: boolean) => void;
   openAuthModal: (mode?: AuthModalMode, redirectTo?: string) => void;
   closeAuthModal: () => void;
 }
@@ -42,21 +44,30 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
   const [redirectTo, setRedirectTo] = useState<string | undefined>(undefined);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    let unsubscribe: (() => void) | undefined;
-
+  const syncAuthState = useCallback(() => {
     try {
       const supabase = createClient();
       supabase.auth
         .getUser()
         .then(({ data }) => {
-          if (active) setIsAuthenticated(Boolean(data.user));
+          setIsAuthenticated(Boolean(data.user));
         })
         .catch(() => {
-          if (active) setIsAuthenticated(false);
+          setIsAuthenticated(false);
         });
+    } catch {
+      // Supabase public env not configured; default to unauthenticated.
+    }
+  }, []);
 
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+
+    syncAuthState();
+
+    try {
+      const supabase = createClient();
       const { data: listener } = supabase.auth.onAuthStateChange(
         (_event, session) => {
           if (active) setIsAuthenticated(Boolean(session?.user));
@@ -67,11 +78,17 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
       // Supabase public env not configured; default to unauthenticated.
     }
 
+    const handleFocus = () => {
+      if (active) syncAuthState();
+    };
+    window.addEventListener("focus", handleFocus);
+
     return () => {
       active = false;
       unsubscribe?.();
+      window.removeEventListener("focus", handleFocus);
     };
-  }, []);
+  }, [syncAuthState]);
 
   const openAuthModal = useCallback(
     (nextMode: AuthModalMode = "login", nextRedirectTo?: string) => {
@@ -100,7 +117,14 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthModalContext.Provider
-      value={{ isOpen, mode, isAuthenticated, openAuthModal, closeAuthModal }}
+      value={{
+        isOpen,
+        mode,
+        isAuthenticated,
+        setAuthenticated: setIsAuthenticated,
+        openAuthModal,
+        closeAuthModal,
+      }}
     >
       {children}
 
@@ -231,4 +255,36 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
     </AuthModalContext.Provider>
   );
 }
+
+/**
+ * Navigates to /account when signed in, or opens the Sign In popup directly
+ * on the current page when signed out (avoiding a redirect to /login).
+ */
+export function AccountLink({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const router = useRouter();
+  const { isAuthenticated, openAuthModal } = useAuthModal();
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (isAuthenticated) {
+          router.push("/account");
+        } else {
+          openAuthModal("login", "/account");
+        }
+      }}
+      className={className}
+    >
+      {children}
+    </button>
+  );
+}
+
 
