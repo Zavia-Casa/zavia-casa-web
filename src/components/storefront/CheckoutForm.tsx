@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ShieldCheck,
   ShoppingBag,
   ArrowRight,
   Check,
@@ -13,65 +12,35 @@ import {
   Loader2,
   MapPin,
   Plus,
+  MessageCircle,
+  Copy,
+  ExternalLink,
 } from "lucide-react";
 import { useCart } from "@/components/storefront/CartProvider";
 import { useAuthModal } from "@/components/storefront/AuthModalProvider";
 import type { UserAddressRecord } from "@/actions/addresses";
 import {
-  cancelPendingOrderPaymentAction,
   createOrderAction,
   type CreateOrderResult,
 } from "@/actions/checkout";
 import { cn, formatMoney } from "@/lib/utils";
-
-interface RazorpayHandlerResponse {
-  razorpay_payment_id: string;
-  razorpay_order_id: string;
-  razorpay_signature: string;
-}
-
-interface RazorpayCheckoutInstance {
-  open: () => void;
-  on: (
-    event: "payment.failed",
-    handler: (resp: { error?: { description?: string } }) => void
-  ) => void;
-}
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => RazorpayCheckoutInstance;
-  }
-}
-
-function loadRazorpayScript(): Promise<boolean> {
-  if (typeof window === "undefined") return Promise.resolve(false);
-  if (window.Razorpay) return Promise.resolve(true);
-
-  return new Promise((resolve) => {
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
 
 interface CheckoutFormProps {
   initialFullName?: string;
   initialEmail?: string;
   initialPhone?: string;
   savedAddresses?: UserAddressRecord[];
+  whatsappEnabled?: boolean;
+  whatsappNumberDisplay?: string;
+  whatsappStoreNote?: string;
 }
 
-type PaymentUiState =
+type CheckoutUiState =
   | { kind: "idle" }
   | { kind: "processing"; message: string }
   | {
       kind: "success";
       order: CreateOrderResult;
-      finalOrderStatus: string;
     }
   | { kind: "failed"; message: string };
 
@@ -80,6 +49,9 @@ export function CheckoutForm({
   initialEmail = "",
   initialPhone = "",
   savedAddresses = [],
+  whatsappEnabled = false,
+  whatsappNumberDisplay = "",
+  whatsappStoreNote = "",
 }: CheckoutFormProps) {
   const {
     items,
@@ -149,7 +121,8 @@ export function CheckoutForm({
   }
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const [paymentState, setPaymentState] = useState<PaymentUiState>({
+  const [copiedMessage, setCopiedMessage] = useState(false);
+  const [checkoutState, setCheckoutState] = useState<CheckoutUiState>({
     kind: "idle",
   });
 
@@ -160,40 +133,108 @@ export function CheckoutForm({
       : shippingConfig.standardShippingPaise;
   const estimatedTotalPaise = subtotalPaise + shippingPaise;
 
-  if (paymentState.kind === "success") {
-    const { order, finalOrderStatus } = paymentState;
-    const isReconciliation = finalOrderStatus === "reconciliation_required";
+  async function handleCopyMessage(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMessage(true);
+      setTimeout(() => setCopiedMessage(false), 2500);
+    } catch {
+      // Ignore clipboard failures
+    }
+  }
+
+  if (checkoutState.kind === "success") {
+    const { order } = checkoutState;
 
     return (
-      <div className="mx-auto max-w-xl rounded-[8px] border border-border bg-cream-light p-6 sm:p-8 text-center space-y-4">
-        <CheckCircle2
-          className="mx-auto h-10 w-10 text-chocolate"
-          strokeWidth={1.5}
-        />
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-          {isReconciliation ? "Payment Received — Under Review" : "Order Confirmed"}
-        </p>
-        <h2 className="font-serif text-3xl text-foreground">
-          Thank you, {fullName || "Guest"}
-        </h2>
-        <p className="text-sm text-muted">
-          Order <strong className="text-foreground">{order.orderNumber}</strong>{" "}
-          for{" "}
-          <strong className="text-foreground">
-            {formatMoney(order.totalPaise, "INR")}
-          </strong>{" "}
-          {isReconciliation
-            ? "was captured after the reservation window expired. Our team will verify stock or issue a prompt refund."
-            : "has been verified and confirmed."}
-        </p>
+      <div className="mx-auto max-w-2xl rounded-[12px] bg-ivory p-6 sm:p-8 space-y-6">
+        <div className="text-center space-y-3">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366]/15 text-[#128C7E]">
+            <CheckCircle2 className="h-7 w-7" strokeWidth={1.6} />
+          </div>
+          <p className="text-[11px] uppercase tracking-[0.2em] text-[#128C7E] font-medium">
+            WhatsApp Order Recorded
+          </p>
+          <h2 className="font-serif text-3xl text-foreground">
+            Thank you, {fullName || "Guest"}
+          </h2>
+          <p className="text-sm text-muted max-w-md mx-auto">
+            Order <strong className="text-foreground">#{order.orderNumber}</strong>{" "}
+            for{" "}
+            <strong className="text-foreground">
+              {formatMoney(order.totalPaise, "INR")}
+            </strong>{" "}
+            has been saved. Send your pre-filled order message on WhatsApp to{" "}
+            <span className="font-medium text-foreground">
+              {order.whatsappNumberDisplay}
+            </span>{" "}
+            to complete confirmation.
+          </p>
+        </div>
+
+        {/* Primary WhatsApp Launch Card */}
+        <div className="rounded-[10px] bg-white p-5 space-y-4 ring-1 ring-[#128C7E]/25">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <a
+              href={order.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-[6px] bg-[#1B6B46] px-5 py-3 text-sm font-medium text-white hover:bg-[#145335] transition-colors"
+            >
+              <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+              <span>Send Order on WhatsApp</span>
+              <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+            </a>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyMessage(order.whatsappMessage)}
+              className="inline-flex items-center justify-center gap-2 rounded-[6px] bg-ivory px-4 py-3 text-xs font-medium text-foreground hover:bg-beige transition-colors cursor-pointer"
+            >
+              {copiedMessage ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#128C7E]" />
+                  <span>Copied Message</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy Details</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {order.items.length > 0 && (
+            <div className="pt-2 space-y-2 text-xs">
+              <div className="h-px w-full bg-sand" />
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted pt-1">
+                Order Items
+              </p>
+              <ul className="space-y-1.5">
+                {order.items.map((item, idx) => (
+                  <li key={idx} className="flex justify-between gap-3">
+                    <span className="text-foreground/90">
+                      {item.productName} ({item.variantColor} /{" "}
+                      {item.variantSize}) × {item.quantity}
+                    </span>
+                    <span className="font-medium text-foreground shrink-0">
+                      {formatMoney(item.lineTotalPaise, "INR")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
 
         {order.guestTrackingPath && (
-          <div className="rounded-[6px] border border-border-strong bg-ivory p-4 text-left text-xs space-y-2">
+          <div className="rounded-[8px] bg-white p-4 text-left text-xs space-y-1.5 ring-1 ring-taupe/30">
             <p className="font-medium text-foreground">
               Private Guest Tracking Link
             </p>
             <p className="text-muted">
-              Save this private link to check your order status securely without
+              Save this private link to check your order status anytime without
               signing in:
             </p>
             <Link
@@ -205,18 +246,18 @@ export function CheckoutForm({
           </div>
         )}
 
-        <div className="pt-2 flex flex-wrap justify-center gap-3">
+        <div className="pt-1 flex flex-wrap justify-center gap-3">
           {!order.isGuest && (
             <Link
               href="/account"
-              className="rounded-[5px] bg-chocolate px-6 py-2.5 text-xs font-medium text-cream-light hover:bg-espresso"
+              className="rounded-[5px] bg-chocolate px-6 py-2.5 text-xs font-medium text-cream-light hover:bg-espresso transition-colors"
             >
               View in My Account
             </Link>
           )}
           <Link
             href="/shop"
-            className="rounded-[5px] border border-border-strong px-6 py-2.5 text-xs font-medium text-foreground hover:border-chocolate"
+            className="rounded-[5px] bg-white px-6 py-2.5 text-xs font-medium text-foreground ring-1 ring-taupe/45 hover:ring-chocolate transition-colors"
           >
             Continue Shopping
           </Link>
@@ -259,12 +300,14 @@ export function CheckoutForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (isPending || paymentState.kind === "processing") return;
+    if (isPending || checkoutState.kind === "processing" || !whatsappEnabled) {
+      return;
+    }
 
     setFieldErrors({});
-    setPaymentState({
+    setCheckoutState({
       kind: "processing",
-      message: "Reserving inventory & initializing payment...",
+      message: "Creating your order & preparing WhatsApp message...",
     });
 
     startTransition(async () => {
@@ -287,105 +330,22 @@ export function CheckoutForm({
 
       if (!result.success) {
         setFieldErrors(result.error.fieldErrors ?? {});
-        setPaymentState({ kind: "failed", message: result.error.message });
+        setCheckoutState({ kind: "failed", message: result.error.message });
         return;
       }
 
-      const orderData = result.data;
-      const loaded = await loadRazorpayScript();
-      if (!loaded || !window.Razorpay) {
-        await cancelPendingOrderPaymentAction(orderData.razorpayOrderId);
-        setIdempotencyKey(crypto.randomUUID());
-        setPaymentState({
-          kind: "failed",
-          message:
-            "Unable to load Razorpay Checkout. Your reserved items have been released.",
-        });
-        return;
+      clearCartAfterOrder();
+      setIdempotencyKey(crypto.randomUUID());
+      setCheckoutState({
+        kind: "success",
+        order: result.data,
+      });
+
+      try {
+        window.open(result.data.whatsappUrl, "_blank", "noopener,noreferrer");
+      } catch {
+        // Fallback button is rendered on the success view
       }
-
-      const rzp = new window.Razorpay({
-        key: orderData.razorpayKeyId,
-        amount: orderData.totalPaise,
-        currency: "INR",
-        name: "ZAVIA CASA",
-        description: `Order ${orderData.orderNumber}`,
-        order_id: orderData.razorpayOrderId,
-        prefill: {
-          name: fullName,
-          email,
-          contact: phone,
-        },
-        theme: {
-          color: "#2e2018",
-        },
-        modal: {
-          ondismiss: async () => {
-            await cancelPendingOrderPaymentAction(orderData.razorpayOrderId);
-            setIdempotencyKey(crypto.randomUUID());
-            setPaymentState({
-              kind: "failed",
-              message:
-                "Payment window was closed before completion. You can retry when ready.",
-            });
-          },
-        },
-        handler: async (response: RazorpayHandlerResponse) => {
-          setPaymentState({
-            kind: "processing",
-            message: "Verifying payment signature with server...",
-          });
-
-          try {
-            const verifyRes = await fetch("/api/payments/verify", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(response),
-            });
-            const verifyJson = (await verifyRes.json()) as {
-              success: boolean;
-              data?: { order_status?: string };
-              error?: { message?: string };
-            };
-
-            if (!verifyRes.ok || !verifyJson.success) {
-              setPaymentState({
-                kind: "failed",
-                message:
-                  verifyJson.error?.message ||
-                  "Payment verification failed. Please contact support.",
-              });
-              return;
-            }
-
-            clearCartAfterOrder();
-            setPaymentState({
-              kind: "success",
-              order: orderData,
-              finalOrderStatus: verifyJson.data?.order_status ?? "confirmed",
-            });
-          } catch {
-            setPaymentState({
-              kind: "failed",
-              message:
-                "Network error while verifying payment. Please check your order status or retry.",
-            });
-          }
-        },
-      });
-
-      rzp.on("payment.failed", async (resp) => {
-        await cancelPendingOrderPaymentAction(orderData.razorpayOrderId);
-        setIdempotencyKey(crypto.randomUUID());
-        setPaymentState({
-          kind: "failed",
-          message:
-            resp.error?.description ||
-            "Payment failed. Your reserved stock has been released.",
-        });
-      });
-
-      rzp.open();
     });
   }
 
@@ -395,7 +355,7 @@ export function CheckoutForm({
     return <p className="mt-1 text-[11px] text-[#8A2C2C]">{msgs[0]}</p>;
   }
 
-  const isBusy = isPending || paymentState.kind === "processing";
+  const isBusy = isPending || checkoutState.kind === "processing";
 
   const inputClass =
     "w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none transition-shadow";
@@ -723,44 +683,60 @@ export function CheckoutForm({
             </div>
             <div className="h-px w-full bg-sand my-1" />
             <div className="flex justify-between text-base font-semibold">
-              <span className="text-foreground">Payable Total</span>
+              <span className="text-foreground">Order Total</span>
               <span className="text-foreground">
                 {formatMoney(estimatedTotalPaise, "INR")}
               </span>
             </div>
           </div>
 
-          {paymentState.kind === "processing" && (
+          {/* WhatsApp Order Flow Card */}
+          <div className="rounded-[8px] bg-white p-3.5 space-y-1.5 ring-1 ring-[#128C7E]/25">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#128C7E]">
+              <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+              <span>Order via WhatsApp</span>
+            </div>
+            <p className="text-[11.5px] leading-relaxed text-muted">
+              {whatsappEnabled
+                ? `Your order is saved with a tracking ID and sent directly to our WhatsApp desk${whatsappNumberDisplay ? ` (${whatsappNumberDisplay})` : ""} for instant confirmation.`
+                : "WhatsApp ordering is currently unavailable. Please configure the WhatsApp Business number in Admin Settings."}
+            </p>
+            {whatsappStoreNote && whatsappEnabled && (
+              <p className="text-[11px] font-medium text-foreground/85 pt-0.5">
+                {whatsappStoreNote}
+              </p>
+            )}
+          </div>
+
+          {checkoutState.kind === "processing" && (
             <div className="flex items-center gap-2 rounded-[6px] bg-white p-3 text-xs text-foreground ring-1 ring-taupe/35">
-              <Loader2 className="h-4 w-4 animate-spin shrink-0 text-chocolate" />
-              <span>{paymentState.message}</span>
+              <Loader2 className="h-4 w-4 animate-spin shrink-0 text-[#128C7E]" />
+              <span>{checkoutState.message}</span>
             </div>
           )}
 
-          {paymentState.kind === "failed" && (
+          {checkoutState.kind === "failed" && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-[6px] bg-[#FDF4F4] p-3 text-xs text-[#8A2C2C] ring-1 ring-[#8A2C2C]/25"
             >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{paymentState.message}</span>
+              <span>{checkoutState.message}</span>
             </div>
           )}
 
           <button
             type="submit"
-            disabled={isBusy}
-            className="w-full rounded-[6px] bg-chocolate py-3.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            disabled={isBusy || !whatsappEnabled}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-[6px] bg-[#1B6B46] py-3.5 text-sm font-medium text-white hover:bg-[#145335] transition-colors disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer"
           >
-            {isBusy
-              ? "Processing Payment..."
-              : `Pay ${formatMoney(estimatedTotalPaise, "INR")}`}
+            <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+            <span>
+              {isBusy
+                ? "Creating Order..."
+                : `Order on WhatsApp (${formatMoney(estimatedTotalPaise, "INR")})`}
+            </span>
           </button>
-
-          <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted">
-            <ShieldCheck className="h-3.5 w-3.5 text-chocolate" />
-            <span>Secured by Razorpay • Verified on server</span>
-          </p>
         </div>
       </aside>
     </form>
