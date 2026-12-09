@@ -5,6 +5,7 @@ import type { OrderStatus } from "@/types/database";
 export interface AdminOverviewData {
   paidRevenuePaise: number;
   totalOrders: number;
+  whatsappOrders: number;
   pendingOrders: number;
   shippedOrders: number;
   lowStockCount: number;
@@ -16,6 +17,7 @@ export interface AdminOverviewData {
     total_paise: number;
     order_status: string;
     payment_status: string;
+    payment_provider: string | null;
     created_at: string;
   }[];
 }
@@ -23,6 +25,7 @@ export interface AdminOverviewData {
 export interface AdminOrdersFilters {
   q?: string;
   status?: string;
+  channel?: string;
   from?: string;
   to?: string;
   page?: number;
@@ -33,9 +36,11 @@ export interface AdminOrdersData {
     id: string;
     order_number: string;
     customer_name: string;
+    customer_phone: string;
     created_at: string;
     total_paise: number;
     payment_status: string;
+    payment_provider: string | null;
     order_status: OrderStatus;
     courier_name: string | null;
     tracking_id: string | null;
@@ -47,6 +52,7 @@ export interface AdminOrdersData {
   filters: {
     q: string;
     status: string;
+    channel: string;
     from: string;
     to: string;
   };
@@ -196,6 +202,9 @@ export interface AdminNewsletterData {
 export interface AdminSettingsData {
   freeShippingThresholdPaise: number;
   standardShippingPaise: number;
+  whatsappNumber: string;
+  whatsappEnabled: boolean;
+  whatsappStoreNote: string;
   outboxRows: {
     id: string;
     recipient_email: string;
@@ -217,6 +226,7 @@ export const adminQueryKeys = {
       {
         q: filters.q ?? "",
         status: filters.status ?? "all",
+        channel: filters.channel ?? "all",
         from: filters.from ?? "",
         to: filters.to ?? "",
         page: filters.page ?? 1,
@@ -284,6 +294,7 @@ export const adminFetchers = {
     fetchAdminApi<AdminOrdersData>("orders", {
       q: filters.q,
       status: filters.status,
+      channel: filters.channel,
       from: filters.from,
       to: filters.to,
       page: filters.page,

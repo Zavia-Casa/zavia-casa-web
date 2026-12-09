@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { MessageCircle } from "lucide-react";
 import { adminFetchers, adminQueryKeys } from "@/lib/admin/queries";
 import { AdminOverviewSkeleton } from "@/components/admin/AdminSkeletons";
 import { formatMoney } from "@/lib/utils";
@@ -41,6 +42,10 @@ export default function AdminOverviewPage() {
               },
               { label: "Total Orders", value: String(data.totalOrders) },
               {
+                label: "WhatsApp Orders",
+                value: String(data.whatsappOrders),
+              },
+              {
                 label: "Pending Fulfillment",
                 value: String(data.pendingOrders),
               },
@@ -48,10 +53,6 @@ export default function AdminOverviewPage() {
               {
                 label: "Low-Stock Variants (≤5)",
                 value: String(data.lowStockCount),
-              },
-              {
-                label: "Pending Outbox Emails",
-                value: String(data.pendingEmails),
               },
             ].map((card) => (
               <div
@@ -92,9 +93,17 @@ export default function AdminOverviewPage() {
                     className="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-ivory/50 px-2 -mx-2 rounded transition-colors"
                   >
                     <div>
-                      <p className="text-sm font-medium text-foreground">
-                        {order.order_number}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium text-foreground">
+                          {order.order_number}
+                        </p>
+                        {order.payment_provider === "whatsapp" && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10px] font-medium text-[#128C7E]">
+                            <MessageCircle className="h-2.5 w-2.5" />
+                            <span>WhatsApp</span>
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-muted">
                         {order.customer_name} •{" "}
                         {new Date(order.created_at).toLocaleDateString(

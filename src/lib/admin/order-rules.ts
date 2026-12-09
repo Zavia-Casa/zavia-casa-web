@@ -79,6 +79,18 @@ export function buildAdminWhatsAppUrl(params: {
       `Your ZAVIA CASA order #${params.orderNumber} has been delivered.`,
       "We hope you love your pieces. Please reach out if you need any assistance.",
     ].join("\n");
+  } else if (params.orderStatus === "pending") {
+    message = [
+      `Hello ${name},`,
+      `Thank you for your ZAVIA CASA WhatsApp order #${params.orderNumber}.`,
+      "Your items are reserved and we are ready to confirm your order and share payment details.",
+    ].join("\n");
+  } else if (params.orderStatus === "confirmed") {
+    message = [
+      `Hello ${name},`,
+      `Your ZAVIA CASA order #${params.orderNumber} is confirmed!`,
+      "We are preparing your pieces for dispatch and will share tracking details once shipped.",
+    ].join("\n");
   } else {
     message = [
       `Hello ${name},`,

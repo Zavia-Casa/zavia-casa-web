@@ -45,7 +45,7 @@ async function ConfirmationContent({
             <AlertCircle className="mx-auto h-10 w-10 text-muted" strokeWidth={1.5} />
           )}
           <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-            {isPaid ? "Payment Verified" : `Payment Status: ${order.paymentStatus}`}
+            {isPaid ? "Order Confirmed & Paid" : `Order ${order.orderStatus} • Payment ${order.paymentStatus}`}
           </p>
           <h1 className="font-serif text-3xl text-foreground">
             Order #{order.orderNumber}
@@ -112,7 +112,7 @@ async function ConfirmationContent({
               <AlertCircle className="mx-auto h-10 w-10 text-muted" strokeWidth={1.5} />
             )}
             <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-              {isPaid ? "Payment Verified" : `Payment Status: ${order.payment_status}`}
+              {isPaid ? "Order Confirmed & Paid" : `Order ${order.order_status} • Payment ${order.payment_status}`}
             </p>
             <h1 className="font-serif text-3xl text-foreground">
               Order #{order.order_number}

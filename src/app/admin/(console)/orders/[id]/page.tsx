@@ -9,6 +9,7 @@ import {
   type AdminOrderStatus,
 } from "@/lib/admin/order-rules";
 import { OrderStatusForm } from "@/components/admin/OrderStatusForm";
+import { OrderPaymentForm } from "@/components/admin/OrderPaymentForm";
 import { formatMoney } from "@/lib/utils";
 
 async function AdminOrderDetailContent({
@@ -60,13 +61,28 @@ async function AdminOrderDetailContent({
     whatsappHref = null;
   }
 
+  const isWhatsAppOrder = (payments ?? []).some(
+    (p) => p.provider === "whatsapp"
+  );
+  const latestPaymentRef =
+    (payments ?? []).find((p) => p.provider_payment_id)
+      ?.provider_payment_id ?? null;
+
   return (
     <>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-            Order Detail
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
+              Order Detail
+            </p>
+            {isWhatsAppOrder && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#25D366]/15 px-2.5 py-0.5 text-[10.5px] font-medium text-[#128C7E]">
+                <MessageCircle className="h-3 w-3" />
+                <span>WhatsApp Order</span>
+              </span>
+            )}
+          </div>
           <h1 className="mt-1 font-serif text-3xl text-foreground">
             {order.order_number}
           </h1>
@@ -224,6 +240,25 @@ async function AdminOrderDetailContent({
         </div>
 
         <div className="lg:col-span-4 space-y-6">
+          <section className="rounded-[8px] border border-border bg-cream-light p-5">
+            <h2 className="font-serif text-xl text-foreground mb-4">
+              {isWhatsAppOrder ? "WhatsApp Payment" : "Payment Verification"}
+            </h2>
+            <OrderPaymentForm
+              orderId={order.id}
+              currentPaymentStatus={
+                order.payment_status as
+                  | "pending"
+                  | "paid"
+                  | "failed"
+                  | "refunded"
+              }
+              currentOrderStatus={order.order_status}
+              initialReference={latestPaymentRef}
+              isWhatsAppOrder={isWhatsAppOrder}
+            />
+          </section>
+
           <section className="rounded-[8px] border border-border bg-cream-light p-5">
             <h2 className="font-serif text-xl text-foreground mb-4">
               Update Fulfillment
