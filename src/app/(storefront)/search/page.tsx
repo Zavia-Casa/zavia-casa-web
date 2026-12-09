@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CatalogSkeleton } from "@/components/ui/Skeleton";
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { queryActiveProducts } from "@/lib/catalog";
 import { ProductGrid } from "@/components/storefront/ProductGrid";
 
@@ -27,27 +27,28 @@ async function SearchResults({
 
   return (
     <>
-      <form action="/search" method="GET" className="mt-6 flex max-w-xl gap-2">
+      <form action="/search" method="GET" className="mt-6 max-w-2xl">
         <label htmlFor="search-page-input" className="sr-only">
           Search products
         </label>
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
+        <div className="flex items-center gap-2 rounded-full bg-ivory/90 px-4 sm:px-5 h-12 ring-1 ring-taupe/45 focus-within:bg-white focus-within:ring-2 focus-within:ring-chocolate/45 transition-all">
+          <Search className="h-4 w-4 text-chocolate/75 shrink-0" strokeWidth={1.7} />
           <input
             id="search-page-input"
             name="q"
             type="search"
             defaultValue={query}
             placeholder="Search hijabs, innerwear, nightwear, linen..."
-            className="w-full rounded-[5px] border border-border-strong/70 bg-cream-light pl-10 pr-4 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-chocolate focus:outline-none"
+            className="w-full min-w-0 bg-transparent text-base sm:text-sm text-foreground placeholder:text-muted/80 focus:outline-none"
           />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 rounded-full bg-chocolate px-4 sm:px-5 py-1.5 sm:py-2 text-xs font-medium text-cream-light hover:bg-espresso transition-colors shrink-0"
+          >
+            <span>Search</span>
+            <ArrowRight className="h-3.5 w-3.5 hidden sm:inline" />
+          </button>
         </div>
-        <button
-          type="submit"
-          className="rounded-[5px] bg-chocolate px-5 py-2.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors"
-        >
-          Search
-        </button>
       </form>
 
       <p className="mt-5 text-xs text-muted">
