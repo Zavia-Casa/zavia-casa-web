@@ -14,6 +14,7 @@ function AdminOrdersContent() {
 
   const q = searchParams.get("q")?.trim() || "";
   const status = searchParams.get("status")?.trim() || "all";
+  const channel = searchParams.get("channel")?.trim() || "all";
   const fromDate = searchParams.get("from")?.trim() || "";
   const toDate = searchParams.get("to")?.trim() || "";
   const page = Math.max(
@@ -23,10 +24,11 @@ function AdminOrdersContent() {
 
   const [qInput, setQInput] = useState(q);
   const [statusInput, setStatusInput] = useState(status);
+  const [channelInput, setChannelInput] = useState(channel);
   const [fromInput, setFromInput] = useState(fromDate);
   const [toInput, setToInput] = useState(toDate);
 
-  const filters = { q, status, from: fromDate, to: toDate, page };
+  const filters = { q, status, channel, from: fromDate, to: toDate, page };
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: adminQueryKeys.orders(filters),
@@ -39,6 +41,7 @@ function AdminOrdersContent() {
     const sp = new URLSearchParams();
     if (qInput.trim()) sp.set("q", qInput.trim());
     if (statusInput && statusInput !== "all") sp.set("status", statusInput);
+    if (channelInput && channelInput !== "all") sp.set("channel", channelInput);
     if (fromInput) sp.set("from", fromInput);
     if (toInput) sp.set("to", toInput);
     const qs = sp.toString();
@@ -70,20 +73,31 @@ function AdminOrdersContent() {
     <>
       <form
         onSubmit={handleApplyFilters}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 rounded-[8px] border border-border bg-cream-light p-4"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 rounded-[8px] border border-border bg-cream-light p-4"
       >
         <input
           name="q"
           type="search"
           value={qInput}
           onChange={(e) => setQInput(e.target.value)}
-          placeholder="Search order #, customer, tracking..."
+          placeholder="Search order #, customer, phone, tracking..."
           className="rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground focus:border-chocolate focus:outline-none"
         />
+        <select
+          name="channel"
+          value={channelInput}
+          onChange={(e) => setChannelInput(e.target.value)}
+          aria-label="Filter by channel"
+          className="rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground focus:border-chocolate focus:outline-none"
+        >
+          <option value="all">All Channels</option>
+          <option value="whatsapp">WhatsApp Orders</option>
+        </select>
         <select
           name="status"
           value={statusInput}
           onChange={(e) => setStatusInput(e.target.value)}
+          aria-label="Filter by order status"
           className="rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground focus:border-chocolate focus:outline-none"
         >
           <option value="all">All Statuses</option>
@@ -127,7 +141,7 @@ function AdminOrdersContent() {
         <div className="flex items-center justify-center gap-3 pt-2">
           {data.page > 1 && (
             <Link
-              href={`/admin/orders?page=${data.page - 1}&status=${status}&q=${encodeURIComponent(q)}&from=${fromDate}&to=${toDate}`}
+              href={`/admin/orders?page=${data.page - 1}&status=${status}&channel=${channel}&q=${encodeURIComponent(q)}&from=${fromDate}&to=${toDate}`}
               className="rounded-[5px] border border-border-strong px-4 py-1.5 text-xs"
             >
               Previous
@@ -139,7 +153,7 @@ function AdminOrdersContent() {
           </span>
           {data.hasMore && (
             <Link
-              href={`/admin/orders?page=${data.page + 1}&status=${status}&q=${encodeURIComponent(q)}&from=${fromDate}&to=${toDate}`}
+              href={`/admin/orders?page=${data.page + 1}&status=${status}&channel=${channel}&q=${encodeURIComponent(q)}&from=${fromDate}&to=${toDate}`}
               className="rounded-[5px] border border-border-strong px-4 py-1.5 text-xs"
             >
               Next

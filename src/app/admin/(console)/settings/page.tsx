@@ -35,6 +35,9 @@ export default function AdminSettingsPage() {
           <AdminSettingsClient
             initialThresholdPaise={data.freeShippingThresholdPaise}
             initialShippingPaise={data.standardShippingPaise}
+            initialWhatsappNumber={data.whatsappNumber}
+            initialWhatsappEnabled={data.whatsappEnabled}
+            initialWhatsappStoreNote={data.whatsappStoreNote}
           />
 
           <section className="rounded-[8px] border border-border bg-cream-light p-5">

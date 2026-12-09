@@ -6,6 +6,8 @@ import { getAuthenticatedUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { UserAddressRecord } from "@/actions/addresses";
 import { CheckoutForm } from "@/components/storefront/CheckoutForm";
+import { formatWhatsAppDisplay } from "@/lib/whatsapp";
+import { getWhatsAppConfig } from "@/lib/whatsapp-server";
 
 export const metadata: Metadata = {
   title: "Checkout",
@@ -15,7 +17,10 @@ export const metadata: Metadata = {
 
 async function CheckoutLoader() {
   await connection();
-  const user = await getAuthenticatedUser();
+  const [user, whatsappConfig] = await Promise.all([
+    getAuthenticatedUser(),
+    getWhatsAppConfig(),
+  ]);
   let fullName = "";
   let phone = "";
   let savedAddresses: UserAddressRecord[] = [];
@@ -49,6 +54,11 @@ async function CheckoutLoader() {
       initialEmail={user?.email ?? ""}
       initialPhone={phone}
       savedAddresses={savedAddresses}
+      whatsappEnabled={Boolean(whatsappConfig?.enabled)}
+      whatsappNumberDisplay={
+        whatsappConfig?.number ? formatWhatsAppDisplay(whatsappConfig.number) : ""
+      }
+      whatsappStoreNote={whatsappConfig?.storeNote ?? ""}
     />
   );
 }
@@ -58,10 +68,10 @@ export default function CheckoutPage() {
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-20 lg:pb-12">
       <div className="pb-6 mb-7">
         <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-          Secure Checkout
+          WhatsApp Order Checkout
         </p>
         <h1 className="mt-1.5 font-serif text-3xl sm:text-4xl font-normal text-foreground">
-          Shipping &amp; Order Review
+          Shipping &amp; WhatsApp Confirmation
         </h1>
         <div className="mt-5 h-px w-full bg-sand" />
       </div>

@@ -178,23 +178,16 @@ export async function Footer() {
 
           <div
             className="flex flex-wrap items-center justify-center gap-2.5"
-            aria-label="Accepted payment methods"
+            aria-label="Ordering and payment options"
           >
-            <span className="px-2 py-1 rounded border border-border bg-white text-[10px] font-bold tracking-wider text-[#1A1F71]">
-              VISA
-            </span>
-            <span
-              className="px-2 py-1 rounded border border-border bg-white inline-flex items-center gap-0.5"
-              aria-label="Mastercard"
-            >
-              <span className="h-2.5 w-2.5 rounded-full bg-[#EB001B] inline-block" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F79E1B] -ml-1 inline-block opacity-90" />
+            <span className="px-2.5 py-1 rounded border border-border bg-[#25D366]/15 text-[10px] font-semibold text-[#128C7E]">
+              WhatsApp Order
             </span>
             <span className="px-2 py-1 rounded border border-border bg-white text-[10px] font-semibold text-[#003087]">
               UPI
             </span>
             <span className="px-2 py-1 rounded border border-border bg-white text-[10px] font-medium text-foreground">
-              Razorpay
+              Bank Transfer
             </span>
           </div>
         </div>

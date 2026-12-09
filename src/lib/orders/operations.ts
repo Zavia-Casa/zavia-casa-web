@@ -21,6 +21,8 @@ export interface CreateOrderWithReservationsInput {
   guestTokenHash: string | null;
   items: { variantId: string; quantity: number }[];
   reservationMinutes?: number;
+  reservationStatus?: "active" | "consumed";
+  initialHistoryNote?: string;
 }
 
 export interface CreateOrderWithReservationsResult {
@@ -241,7 +243,7 @@ export async function createOrderWithReservations(
           order_id: createdOrder.id,
           variant_id: item.variantId,
           quantity: item.quantity,
-          status: "active",
+          status: input.reservationStatus ?? "active",
           expires_at: expiresAt,
         }))
       ),
@@ -249,7 +251,8 @@ export async function createOrderWithReservations(
         order_id: createdOrder.id,
         from_status: null,
         to_status: "pending",
-        note: "Order created with inventory reservation",
+        note:
+          input.initialHistoryNote ?? "Order created with inventory reservation",
       }),
     ]);
 

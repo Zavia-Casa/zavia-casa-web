@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, ShoppingBag, ArrowRight } from "lucide-react";
+import { Minus, Plus, ShoppingBag, ArrowRight, MessageCircle } from "lucide-react";
 import type { CatalogProduct } from "@/lib/catalog";
 import { useCart } from "@/components/storefront/CartProvider";
 import { formatMoney, cn } from "@/lib/utils";
@@ -381,10 +381,12 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             type="button"
             disabled={!isAvailable || submitting !== null}
             onClick={() => void handleAddToCart(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-[5px] bg-gold px-6 py-3 text-sm font-medium text-cream-light hover:bg-[#9f8450] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center justify-center gap-2 rounded-[5px] bg-[#1B6B46] px-6 py-3 text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            <span>{submitting === "buy" ? "Redirecting..." : "Buy Now"}</span>
-            <ArrowRight className="h-4 w-4" />
+            <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+            <span>
+              {submitting === "buy" ? "Redirecting..." : "Order on WhatsApp"}
+            </span>
           </button>
         </div>
 
@@ -449,16 +451,19 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             type="button"
             disabled={!isAvailable || submitting !== null}
             onClick={() => void handleAddToCart(true)}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[5px] bg-gold px-6 sm:px-8 py-2.5 sm:py-3 text-sm font-medium text-cream-light hover:bg-[#9f8450] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[5px] bg-[#1B6B46] px-5 sm:px-7 py-2.5 sm:py-3 text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
+            <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
             <span>
               {submitting === "buy"
                 ? "Redirecting..."
                 : isAvailable
-                  ? "Buy Now"
+                  ? "Order on WhatsApp"
                   : "Unavailable"}
             </span>
-            <ArrowRight className="h-4 w-4" />
+            {isAvailable && submitting !== "buy" && (
+              <ArrowRight className="h-3.5 w-3.5 hidden sm:inline" />
+            )}
           </button>
         </div>
       </div>
