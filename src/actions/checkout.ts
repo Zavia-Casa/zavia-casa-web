@@ -8,18 +8,20 @@ import { requireServerVar } from "@/lib/env";
 import {
   actionError,
   actionSuccess,
-  AppError,
   NotFoundError,
   ValidationError,
 } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { createRazorpayOrder } from "@/lib/razorpay";
-import { parseWithSchema, sanitizedString } from "@/lib/validations/common";
+import { parseWithSchema } from "@/lib/validations/common";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
+import { createOrderWithReservations } from "@/lib/orders/operations";
 import {
-  createOrderWithReservations,
-  markOrderPaymentFailed,
-} from "@/lib/orders/operations";
+  buildWhatsAppOrderMessage,
+  buildWhatsAppOrderUrl,
+  formatWhatsAppDisplay,
+  type WhatsAppOrderItemSummary,
+} from "@/lib/whatsapp";
+import { parseWhatsAppConfigRecord } from "@/lib/whatsapp-server";
 import type { ActionResult } from "@/types";
 
 export interface CreateOrderResult {
@@ -29,8 +31,10 @@ export interface CreateOrderResult {
   totalPaise: number;
   isGuest: boolean;
   guestTrackingPath: string | null;
-  razorpayOrderId: string;
-  razorpayKeyId: string;
+  whatsappUrl: string;
+  whatsappNumberDisplay: string;
+  whatsappMessage: string;
+  items: WhatsAppOrderItemSummary[];
 }
 
 export interface GuestOrderDetails {
@@ -80,6 +84,16 @@ async function getClientIp(): Promise<string> {
   return hdrs.get("x-real-ip") || "unknown";
 }
 
+async function getSiteOrigin(): Promise<string> {
+  if (process.env.NEXT_PUBLIC_SITE_URL) {
+    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  }
+  const hdrs = await headers();
+  const host = hdrs.get("x-forwarded-host") || hdrs.get("host");
+  const proto = hdrs.get("x-forwarded-proto") || "https";
+  return host ? `${proto}://${host}` : "https://zaviacasa.com";
+}
+
 export async function createOrderAction(
   input: CheckoutInput
 ): Promise<ActionResult<CreateOrderResult>> {
@@ -91,12 +105,16 @@ export async function createOrderAction(
     const user = await getAuthenticatedUser();
     const admin = createAdminClient();
 
-    const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-    if (!razorpayKeyId) {
-      throw new AppError(
-        "PAYMENT_ERROR",
-        "Payment gateway is not configured.",
-        500
+    const { data: whatsappSetting } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "whatsapp_config")
+      .maybeSingle();
+
+    const whatsappConfig = parseWhatsAppConfigRecord(whatsappSetting?.value);
+    if (!whatsappConfig || !whatsappConfig.enabled) {
+      throw new ValidationError(
+        "WhatsApp ordering is currently unavailable. Please ask the store administrator to configure a WhatsApp number."
       );
     }
 
@@ -107,8 +125,8 @@ export async function createOrderAction(
     const guestTokenHash = rawGuestToken ? hashGuestToken(rawGuestToken) : null;
     const orderNumber = generateOrderNumber();
 
-    // 1. Reserve inventory + create pending order via direct queries
-    const rpcResult = await createOrderWithReservations(admin, {
+    // Reserve inventory (consumed immediately so pending WhatsApp orders do not auto-expire)
+    const orderResult = await createOrderWithReservations(admin, {
       idempotencyKey: parsed.idempotencyKey,
       orderNumber,
       userId: user?.id ?? null,
@@ -126,107 +144,83 @@ export async function createOrderAction(
         variantId: i.variantId,
         quantity: i.quantity,
       })),
-      reservationMinutes: 15,
+      reservationStatus: "consumed",
+      initialHistoryNote: "WhatsApp order placed — awaiting store confirmation",
     });
 
-    // 2. If duplicate checkout submission, reuse existing Razorpay order if present
-    if (rpcResult.is_duplicate) {
-      const { data: existingPayment } = await admin
-        .from("payments")
-        .select("provider_order_id")
-        .eq("order_id", rpcResult.order_id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (existingPayment?.provider_order_id) {
-        return actionSuccess({
-          orderNumber: rpcResult.order_number,
-          subtotalPaise: rpcResult.subtotal_paise,
-          shippingPaise: rpcResult.shipping_paise,
-          totalPaise: rpcResult.total_paise,
-          isGuest,
-          guestTrackingPath: null,
-          razorpayOrderId: existingPayment.provider_order_id,
-          razorpayKeyId,
-        });
-      }
-    }
-
-    // 3. Create Razorpay order strictly on the server
-    let razorpayOrderId: string;
-    try {
-      const rzpOrder = await createRazorpayOrder({
-        amountPaise: rpcResult.total_paise,
+    if (!orderResult.is_duplicate) {
+      await admin.from("payments").insert({
+        order_id: orderResult.order_id,
+        provider: "whatsapp",
+        provider_order_id: orderResult.order_number,
+        amount_paise: orderResult.total_paise,
         currency: "INR",
-        receipt: rpcResult.order_number,
-        notes: {
-          order_id: rpcResult.order_id,
-          order_number: rpcResult.order_number,
-        },
+        status: "created",
       });
-      razorpayOrderId = rzpOrder.id;
-    } catch (gatewayError) {
-      // Release reserved stock immediately if Razorpay order initialization fails
-      await markOrderPaymentFailed(admin, {
-        orderId: rpcResult.order_id,
-        providerOrderId: null,
-        reason: "Razorpay order initialization failed",
-      });
-      throw gatewayError;
     }
 
-    await admin.from("payments").insert({
-      order_id: rpcResult.order_id,
-      provider: "razorpay",
-      provider_order_id: razorpayOrderId,
-      amount_paise: rpcResult.total_paise,
-      currency: "INR",
-      status: "created",
+    const { data: itemRows } = await admin
+      .from("order_items")
+      .select(
+        "product_name, variant_color, variant_size, quantity, line_total_paise"
+      )
+      .eq("order_id", orderResult.order_id);
+
+    const summaryItems: WhatsAppOrderItemSummary[] = (itemRows ?? []).map(
+      (row) => ({
+        productName: row.product_name,
+        variantColor: row.variant_color,
+        variantSize: row.variant_size,
+        quantity: row.quantity,
+        lineTotalPaise: row.line_total_paise,
+      })
+    );
+
+    const guestTrackingPath =
+      !orderResult.is_duplicate && rawGuestToken
+        ? `/orders/track?token=${encodeURIComponent(rawGuestToken)}`
+        : null;
+
+    const origin = await getSiteOrigin();
+    const absoluteTrackingUrl = guestTrackingPath
+      ? `${origin}${guestTrackingPath}`
+      : null;
+
+    const whatsappMessage = buildWhatsAppOrderMessage({
+      orderNumber: orderResult.order_number,
+      customerName: parsed.fullName,
+      customerPhone: parsed.phone,
+      addressLine1: parsed.addressLine1,
+      landmark: parsed.landmark,
+      city: parsed.city,
+      district: parsed.district,
+      state: parsed.state,
+      postalCode: parsed.pinCode,
+      subtotalPaise: orderResult.subtotal_paise,
+      shippingPaise: orderResult.shipping_paise,
+      totalPaise: orderResult.total_paise,
+      items: summaryItems,
+      trackingUrl: absoluteTrackingUrl,
+      storeNote: whatsappConfig.storeNote,
     });
+
+    const whatsappUrl = buildWhatsAppOrderUrl(
+      whatsappConfig.number,
+      whatsappMessage
+    );
 
     return actionSuccess({
-      orderNumber: rpcResult.order_number,
-      subtotalPaise: rpcResult.subtotal_paise,
-      shippingPaise: rpcResult.shipping_paise,
-      totalPaise: rpcResult.total_paise,
+      orderNumber: orderResult.order_number,
+      subtotalPaise: orderResult.subtotal_paise,
+      shippingPaise: orderResult.shipping_paise,
+      totalPaise: orderResult.total_paise,
       isGuest,
-      guestTrackingPath: rawGuestToken
-        ? `/orders/track?token=${encodeURIComponent(rawGuestToken)}`
-        : null,
-      razorpayOrderId,
-      razorpayKeyId,
+      guestTrackingPath,
+      whatsappUrl,
+      whatsappNumberDisplay: formatWhatsAppDisplay(whatsappConfig.number),
+      whatsappMessage,
+      items: summaryItems,
     });
-  } catch (error) {
-    return actionError(error);
-  }
-}
-
-export async function cancelPendingOrderPaymentAction(
-  razorpayOrderId: string
-): Promise<ActionResult<void>> {
-  try {
-    const ip = await getClientIp();
-    enforceRateLimit(`cancel_payment:${ip}`, 15, 60_000);
-
-    const cleanOrderId = parseWithSchema(sanitizedString(5, 100), razorpayOrderId);
-    const admin = createAdminClient();
-
-    const { data: payment } = await admin
-      .from("payments")
-      .select("order_id")
-      .eq("provider_order_id", cleanOrderId)
-      .maybeSingle();
-
-    if (payment?.order_id) {
-      await markOrderPaymentFailed(admin, {
-        orderId: payment.order_id,
-        providerOrderId: cleanOrderId,
-        reason: "Customer dismissed or failed Razorpay checkout",
-      });
-    }
-
-    return actionSuccess(undefined);
   } catch (error) {
     return actionError(error);
   }

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Minus, Plus, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
+import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, MessageCircle } from "lucide-react";
 import { useCart } from "@/components/storefront/CartProvider";
 import { CartSkeleton } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/utils";
@@ -175,13 +175,14 @@ export default function CartPage() {
                 </div>
               </div>
               <p className="text-xs text-muted">
-                All prices and totals are recalculated on the server during checkout.
+                All prices and totals are verified on the server before your WhatsApp order is sent.
               </p>
               <Link
                 href="/checkout"
-                className="flex w-full items-center justify-center gap-2 rounded-[5px] bg-chocolate py-3 text-sm font-medium text-cream-light hover:bg-espresso transition-colors"
+                className="flex w-full items-center justify-center gap-2 rounded-[5px] bg-[#1B6B46] py-3 text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors"
               >
-                <span>Proceed to Checkout</span>
+                <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+                <span>Order via WhatsApp</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>

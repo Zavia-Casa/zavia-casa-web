@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { X, Minus, Plus, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
+import { X, Minus, Plus, Trash2, ShoppingBag, MessageCircle } from "lucide-react";
 import { useCart } from "@/components/storefront/CartProvider";
 import { usePresence, useScrollLock } from "@/hooks/usePresence";
 import { formatMoney } from "@/lib/utils";
@@ -201,10 +201,10 @@ export function CartDrawer() {
               <Link
                 href="/checkout"
                 onClick={closeDrawer}
-                className="inline-flex items-center justify-center gap-1.5 rounded-[5px] bg-chocolate py-2.5 text-xs font-medium text-cream-light hover:bg-espresso transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 rounded-[5px] bg-[#1B6B46] py-2.5 text-xs font-medium text-cream-light hover:bg-[#145335] transition-colors"
               >
-                <span>Checkout</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <span>WhatsApp Order</span>
               </Link>
             </div>
           </div>

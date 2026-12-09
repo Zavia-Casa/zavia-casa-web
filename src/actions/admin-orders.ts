@@ -276,3 +276,117 @@ export async function updateOrderTrackingNoteAction(input: {
     return actionError(error);
   }
 }
+
+const updateOrderPaymentSchema = z.object({
+  orderId: uuidSchema,
+  paymentStatus: z.enum(["pending", "paid", "failed", "refunded"]),
+  paymentReference: z.string().trim().max(120).optional(),
+  confirmPendingOrder: z.boolean().optional(),
+});
+
+export async function updateOrderPaymentStatusAction(input: {
+  orderId: string;
+  paymentStatus: "pending" | "paid" | "failed" | "refunded";
+  paymentReference?: string;
+  confirmPendingOrder?: boolean;
+}): Promise<ActionResult<{ paymentStatus: string; orderStatus: string }>> {
+  try {
+    const adminUser = await requireAdminUser();
+    const parsed = parseWithSchema(updateOrderPaymentSchema, input);
+    const admin = createAdminClient();
+
+    const { data: order } = await admin
+      .from("orders")
+      .select(
+        "id, order_number, customer_name, customer_email, total_paise, order_status, payment_status, courier_name, tracking_id, tracking_url"
+      )
+      .eq("id", parsed.orderId)
+      .maybeSingle();
+
+    if (!order) {
+      throw new NotFoundError("Order not found.");
+    }
+
+    const shouldConfirm =
+      Boolean(parsed.confirmPendingOrder) &&
+      parsed.paymentStatus === "paid" &&
+      order.order_status === "pending";
+    const nextOrderStatus = shouldConfirm ? "confirmed" : order.order_status;
+
+    const paymentRecordStatus: "created" | "captured" | "failed" | "refunded" =
+      parsed.paymentStatus === "paid"
+        ? "captured"
+        : parsed.paymentStatus === "pending"
+          ? "created"
+          : parsed.paymentStatus;
+
+    const ref = parsed.paymentReference?.trim() || null;
+
+    const paymentUpdate: {
+      status: "created" | "captured" | "failed" | "refunded";
+      provider_payment_id?: string;
+    } = {
+      status: paymentRecordStatus,
+      ...(ref ? { provider_payment_id: ref } : {}),
+    };
+
+    await Promise.all([
+      admin
+        .from("orders")
+        .update({
+          payment_status: parsed.paymentStatus,
+          order_status: nextOrderStatus,
+        })
+        .eq("id", order.id),
+      admin.from("payments").update(paymentUpdate).eq("order_id", order.id),
+      admin.from("order_status_history").insert({
+        order_id: order.id,
+        from_status: order.order_status,
+        to_status: nextOrderStatus,
+        note: [
+          `Payment marked ${parsed.paymentStatus}`,
+          ref ? `Ref: ${ref}` : "",
+          shouldConfirm ? "(order confirmed)" : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        changed_by: adminUser.id,
+      }),
+    ]);
+
+    if (shouldConfirm) {
+      try {
+        await enqueueOrderStatusEmail({
+          orderId: order.id,
+          recipientEmail: order.customer_email,
+          payload: {
+            orderNumber: order.order_number,
+            customerName: order.customer_name,
+            totalPaise: order.total_paise,
+            status: "confirmed",
+            courierName: order.courier_name,
+            trackingId: order.tracking_id,
+            trackingUrl: order.tracking_url,
+          },
+        });
+
+        if (process.env.BREVO_API_KEY && process.env.BREVO_SENDER_EMAIL) {
+          await processEmailOutboxBatch(5);
+        }
+      } catch {
+        // Outbox errors never roll back committed payment/status updates
+      }
+    }
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/orders");
+    revalidatePath(`/admin/orders/${order.id}`);
+
+    return actionSuccess({
+      paymentStatus: parsed.paymentStatus,
+      orderStatus: nextOrderStatus,
+    });
+  } catch (error) {
+    return actionError(error);
+  }
+}

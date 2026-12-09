@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requireAdminUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { actionError, actionSuccess, ValidationError } from "@/lib/errors";
 import { nonNegativeIntSchema, parseWithSchema } from "@/lib/validations/common";
+import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 import type { ActionResult } from "@/types";
 
 const shippingConfigSchema = z.object({
@@ -85,6 +86,73 @@ export async function updateShippingConfigAction(input: {
     revalidatePath("/checkout");
     revalidatePath("/cart");
     return actionSuccess(undefined);
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+const whatsappConfigSchema = z.object({
+  whatsappNumber: z.string().trim().max(30),
+  enabled: z.boolean(),
+  storeNote: z.string().trim().max(240).optional(),
+});
+
+export async function updateWhatsAppConfigAction(input: {
+  whatsappNumber: string;
+  enabled: boolean;
+  storeNote?: string;
+}): Promise<ActionResult<{ whatsappNumber: string; enabled: boolean }>> {
+  try {
+    const adminUser = await requireAdminUser();
+    const parsed = parseWithSchema(whatsappConfigSchema, input);
+    const admin = createAdminClient();
+
+    let normalizedNumber = "";
+    if (parsed.whatsappNumber.length > 0 || parsed.enabled) {
+      if (!parsed.whatsappNumber) {
+        throw new ValidationError(
+          "Please enter a WhatsApp Business number before enabling WhatsApp orders."
+        );
+      }
+      try {
+        normalizedNumber = normalizeWhatsAppNumber(parsed.whatsappNumber);
+      } catch (err) {
+        throw new ValidationError(
+          err instanceof Error
+            ? err.message
+            : "Enter a valid WhatsApp number with country code."
+        );
+      }
+    }
+
+    const { error } = await admin.from("site_settings").upsert(
+      {
+        key: "whatsapp_config",
+        value: {
+          whatsapp_number: normalizedNumber,
+          enabled: parsed.enabled && normalizedNumber.length > 0,
+          store_note: parsed.storeNote || null,
+        },
+        updated_by: adminUser.id,
+      },
+      { onConflict: "key" }
+    );
+
+    if (error) {
+      throw new ValidationError("Unable to save WhatsApp order settings.");
+    }
+
+    updateTag("whatsapp-config");
+    revalidatePath("/admin/settings");
+    revalidatePath("/checkout");
+    revalidatePath("/cart");
+    revalidatePath("/shop");
+    revalidatePath("/");
+
+    return actionSuccess({
+      whatsappNumber: normalizedNumber,
+      enabled: parsed.enabled && normalizedNumber.length > 0,
+    });
   } catch (error) {
     return actionError(error);
   }

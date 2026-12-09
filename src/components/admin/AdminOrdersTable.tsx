@@ -3,16 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Printer } from "lucide-react";
+import { Printer, MessageCircle } from "lucide-react";
 import { formatMoney } from "@/lib/utils";
 
 export interface AdminOrderRow {
   id: string;
   order_number: string;
   customer_name: string;
+  customer_phone?: string;
   created_at: string;
   total_paise: number;
   payment_status: string;
+  payment_provider?: string | null;
   order_status: string;
   courier_name: string | null;
   tracking_id: string | null;
@@ -104,15 +106,35 @@ export function AdminOrdersTable({ orders }: { orders: AdminOrderRow[] }) {
                       aria-label={`Select order ${order.order_number}`}
                     />
                   </td>
-                  <td className="p-3 font-medium">
-                    <Link
-                      href={`/admin/orders/${order.id}`}
-                      className="text-chocolate underline underline-offset-2"
-                    >
-                      {order.order_number}
-                    </Link>
+                  <td className="p-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        href={`/admin/orders/${order.id}`}
+                        className="font-medium text-chocolate underline underline-offset-2"
+                      >
+                        {order.order_number}
+                      </Link>
+                      {order.payment_provider === "whatsapp" && (
+                        <span
+                          title="WhatsApp Order"
+                          className="inline-flex items-center gap-1 rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10px] font-medium text-[#128C7E]"
+                        >
+                          <MessageCircle className="h-2.5 w-2.5" />
+                          <span>WhatsApp</span>
+                        </span>
+                      )}
+                    </div>
                   </td>
-                  <td className="p-3">{order.customer_name}</td>
+                  <td className="p-3">
+                    <p className="font-medium text-foreground">
+                      {order.customer_name}
+                    </p>
+                    {order.customer_phone && (
+                      <p className="text-[11px] text-muted">
+                        {order.customer_phone}
+                      </p>
+                    )}
+                  </td>
                   <td className="p-3 whitespace-nowrap text-muted">
                     {new Date(order.created_at).toLocaleDateString("en-IN", {
                       day: "2-digit",
@@ -123,8 +145,22 @@ export function AdminOrdersTable({ orders }: { orders: AdminOrderRow[] }) {
                   <td className="p-3 font-medium">
                     {formatMoney(order.total_paise, "INR")}
                   </td>
-                  <td className="p-3 capitalize">{order.payment_status}</td>
-                  <td className="p-3 capitalize">{order.order_status}</td>
+                  <td className="p-3">
+                    <span
+                      className={
+                        order.payment_status === "paid"
+                          ? "inline-block rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10.5px] font-medium capitalize text-[#128C7E]"
+                          : order.payment_status === "failed"
+                            ? "inline-block rounded-full bg-[#FDF4F4] px-2 py-0.5 text-[10.5px] font-medium capitalize text-[#8A2C2C]"
+                            : "inline-block rounded-full bg-ivory px-2 py-0.5 text-[10.5px] font-medium capitalize text-foreground"
+                      }
+                    >
+                      {order.payment_status}
+                    </span>
+                  </td>
+                  <td className="p-3 capitalize">
+                    {order.order_status.replaceAll("_", " ")}
+                  </td>
                   <td className="p-3 text-muted">{order.courier_name || "—"}</td>
                   <td className="p-3 text-muted">{order.tracking_id || "—"}</td>
                 </tr>
