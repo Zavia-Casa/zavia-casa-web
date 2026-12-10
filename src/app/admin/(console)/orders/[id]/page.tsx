@@ -187,7 +187,9 @@ async function AdminOrderDetailContent({
                 Customer Details
               </h2>
               <p className="font-medium text-foreground">{order.customer_name}</p>
-              <p className="text-muted">{order.customer_email}</p>
+              <p className="text-muted">
+                {order.customer_email || "No email provided"}
+              </p>
               <p className="text-muted">{order.customer_phone}</p>
               <p className="text-muted">
                 Type: {order.user_id ? "Registered Customer" : "Guest Order"}

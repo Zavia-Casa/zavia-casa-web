@@ -32,10 +32,19 @@ export const checkoutItemSchema = z.object({
   quantity: z.number().int().min(1).max(20),
 });
 
+export const optionalCheckoutEmailSchema = z
+  .string()
+  .optional()
+  .transform((v) => sanitizeText(v ?? "").toLowerCase())
+  .refine(
+    (v) => v === "" || emailSchema.safeParse(v).success,
+    "Please enter a valid email address"
+  );
+
 export const checkoutSchema = z.object({
   idempotencyKey: uuidSchema,
   fullName: sanitizedString(2, 100),
-  email: emailSchema,
+  email: optionalCheckoutEmailSchema,
   phone: indianPhoneSchema,
   addressLine1: sanitizedString(5, 250),
   landmark: z
