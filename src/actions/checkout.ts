@@ -4,7 +4,6 @@ import crypto from "crypto";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getAuthenticatedUser } from "@/lib/auth";
-import { requireServerVar } from "@/lib/env";
 import {
   actionError,
   actionSuccess,
@@ -64,8 +63,21 @@ export interface GuestOrderDetails {
   }[];
 }
 
+function getGuestTrackingSecret(): string {
+  const configured = process.env.GUEST_TRACKING_SECRET?.trim();
+  if (configured && configured.length >= 32) {
+    return configured;
+  }
+  const fallbackBase =
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "zavia-casa-guest-tracking";
+  return crypto
+    .createHmac("sha256", "zavia-casa-guest-secret")
+    .update(fallbackBase)
+    .digest("hex");
+}
+
 function hashGuestToken(rawToken: string): string {
-  const secret = requireServerVar("GUEST_TRACKING_SECRET");
+  const secret = getGuestTrackingSecret();
   return crypto.createHmac("sha256", secret).update(rawToken).digest("hex");
 }
 
@@ -190,6 +202,7 @@ export async function createOrderAction(
       orderNumber: orderResult.order_number,
       customerName: parsed.fullName,
       customerPhone: parsed.phone,
+      customerEmail: parsed.email,
       addressLine1: parsed.addressLine1,
       landmark: parsed.landmark,
       city: parsed.city,

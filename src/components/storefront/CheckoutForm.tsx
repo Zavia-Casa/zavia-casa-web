@@ -489,14 +489,13 @@ export function CheckoutForm({
 
           <div>
             <label htmlFor="co-email" className="block text-xs font-medium text-foreground mb-1.5">
-              Email Address *
+              Email Address (optional)
             </label>
             <input
               id="co-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
               placeholder="Enter email address"
               className={inputClass}
             />

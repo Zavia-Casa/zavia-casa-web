@@ -16,6 +16,7 @@ export interface WhatsAppOrderMessageInput {
   orderNumber: string;
   customerName: string;
   customerPhone: string;
+  customerEmail?: string | null;
   addressLine1: string;
   landmark?: string | null;
   city: string;
@@ -82,34 +83,42 @@ function formatInr(paise: number): string {
 export function buildWhatsAppOrderMessage(
   input: WhatsAppOrderMessageInput
 ): string {
-  const itemLines = input.items.map(
-    (item, index) =>
-      `${index + 1}. ${item.productName} (${item.variantColor} / ${item.variantSize}) x ${item.quantity} - ${formatInr(item.lineTotalPaise)}`
-  );
-
-  const addressParts = [
-    input.addressLine1,
-    input.landmark ? `Landmark: ${input.landmark}` : "",
-    [input.city, input.district].filter(Boolean).join(", "),
-    `${input.state} - ${input.postalCode}`,
-  ].filter(Boolean);
+  const itemLines = input.items.flatMap((item, index) => [
+    `${index + 1}. *${item.productName}*`,
+    `   Color: ${item.variantColor} | Size: ${item.variantSize} | Qty: ${item.quantity}`,
+    `   Amount: ${formatInr(item.lineTotalPaise)}`,
+  ]);
 
   const lines: string[] = [
-    "*NEW ORDER - ZAVIA CASA*",
+    "*ZAVIA CASA — NEW WHATSAPP ORDER*",
     `Order ID: *#${input.orderNumber}*`,
     "",
-    "*Items:*",
+    "*Product Details:*",
     ...itemLines,
     "",
+    "*Order Summary:*",
     `Subtotal: ${formatInr(input.subtotalPaise)}`,
     `Shipping: ${input.shippingPaise === 0 ? "Free" : formatInr(input.shippingPaise)}`,
-    `*Order Total: ${formatInr(input.totalPaise)}*`,
+    `*Total Payable: ${formatInr(input.totalPaise)}*`,
     "",
-    "*Delivery Details:*",
+    "*Client Details:*",
     `Name: ${input.customerName}`,
-    `Phone: ${input.customerPhone}`,
-    `Address: ${addressParts.join(", ")}`,
+    `Mobile: ${input.customerPhone}`,
   ];
+
+  if (input.customerEmail?.trim()) {
+    lines.push(`Email: ${input.customerEmail.trim()}`);
+  }
+
+  lines.push(`Address: ${input.addressLine1}`);
+  if (input.landmark?.trim()) {
+    lines.push(`Landmark: ${input.landmark.trim()}`);
+  }
+  lines.push(
+    `City: ${input.city}${input.district?.trim() ? `, ${input.district.trim()}` : ""}`
+  );
+  lines.push(`State: ${input.state}`);
+  lines.push(`PIN Code: ${input.postalCode}`);
 
   if (input.trackingUrl) {
     lines.push("", `Track Order: ${input.trackingUrl}`);

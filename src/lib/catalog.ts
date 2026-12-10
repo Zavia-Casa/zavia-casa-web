@@ -192,6 +192,10 @@ export interface HeroBannerConfig {
   ctaHref: string;
   imageUrl: string | null;
   imageAlt: string;
+  mobileImageUrl?: string | null;
+  mobileTitleLines?: string[];
+  mobileSubtitle?: string;
+  mobileCtaLabel?: string;
 }
 
 export interface FeaturedPromoBanner {
@@ -369,11 +373,44 @@ function parseSingleHeroBanner(
       ? value.image_url
       : null;
   const imageAlt = typeof value.image_alt === "string" ? value.image_alt : "";
+  const mobileImageUrl =
+    typeof value.mobile_image_url === "string" && value.mobile_image_url.trim()
+      ? value.mobile_image_url
+      : null;
+  const mobileTitleLines = Array.isArray(value.mobile_title_lines)
+    ? value.mobile_title_lines.filter(
+        (line): line is string =>
+          typeof line === "string" && line.trim().length > 0
+      )
+    : [];
+  const mobileSubtitle =
+    typeof value.mobile_subtitle === "string" ? value.mobile_subtitle : "";
+  const mobileCtaLabel =
+    typeof value.mobile_cta_label === "string" ? value.mobile_cta_label : "";
   const id =
     typeof value.id === "string" && value.id.trim() ? value.id : fallbackId;
 
-  if (titleLines.length === 0 && !imageUrl) return null;
-  return { id, titleLines, subtitle, ctaLabel, ctaHref, imageUrl, imageAlt };
+  if (
+    titleLines.length === 0 &&
+    !imageUrl &&
+    mobileTitleLines.length === 0 &&
+    !mobileImageUrl
+  ) {
+    return null;
+  }
+  return {
+    id,
+    titleLines,
+    subtitle,
+    ctaLabel,
+    ctaHref,
+    imageUrl,
+    imageAlt,
+    mobileImageUrl,
+    mobileTitleLines,
+    mobileSubtitle,
+    mobileCtaLabel,
+  };
 }
 
 export function parseHeroBannersRecord(raw: unknown): HeroBannerConfig[] {
@@ -398,6 +435,7 @@ export function parseHeroBannersRecord(raw: unknown): HeroBannerConfig[] {
 export async function getHeroBannersConfig(): Promise<HeroBannerConfig[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag("catalog");
 
   const value = await getSiteSettingRecord("hero_banner");
   if (!value) return [];

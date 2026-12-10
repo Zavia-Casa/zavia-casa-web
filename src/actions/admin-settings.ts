@@ -45,9 +45,33 @@ const heroBannerSlideSchema = z
         "Image URL must be a relative path or an HTTPS URL."
       ),
     imageAlt: z.string().trim().max(200),
+    mobileImageUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(
+        (val) =>
+          val === "" ||
+          (val.startsWith("/") && !val.startsWith("//")) ||
+          val.startsWith("https://"),
+        "Mobile image URL must be a relative path or an HTTPS URL."
+      )
+      .optional()
+      .default(""),
+    mobileTitleLines: z
+      .array(z.string().trim().min(1).max(120))
+      .max(4, "Mobile headline can have at most 4 lines.")
+      .optional()
+      .default([]),
+    mobileSubtitle: z.string().trim().max(300).optional().default(""),
+    mobileCtaLabel: z.string().trim().max(60).optional().default(""),
   })
   .refine(
-    (slide) => slide.titleLines.length > 0 || slide.imageUrl.length > 0,
+    (slide) =>
+      slide.titleLines.length > 0 ||
+      slide.imageUrl.length > 0 ||
+      slide.mobileTitleLines.length > 0 ||
+      slide.mobileImageUrl.length > 0,
     "Each banner must have at least a headline or an image."
   );
 
@@ -169,6 +193,10 @@ export async function updateHeroBannersAction(input: {
     ctaHref: string;
     imageUrl: string;
     imageAlt: string;
+    mobileImageUrl?: string;
+    mobileTitleLines?: string[];
+    mobileSubtitle?: string;
+    mobileCtaLabel?: string;
   }[];
 }): Promise<ActionResult<void>> {
   try {
@@ -184,6 +212,10 @@ export async function updateHeroBannersAction(input: {
       cta_href: slide.ctaHref,
       image_url: slide.imageUrl || null,
       image_alt: slide.imageAlt,
+      mobile_image_url: slide.mobileImageUrl || null,
+      mobile_title_lines: slide.mobileTitleLines ?? [],
+      mobile_subtitle: slide.mobileSubtitle ?? "",
+      mobile_cta_label: slide.mobileCtaLabel ?? "",
     }));
 
     const { error } = await admin.from("site_settings").upsert(
@@ -201,6 +233,7 @@ export async function updateHeroBannersAction(input: {
       throw new ValidationError("Unable to save hero banners.");
     }
 
+    updateTag("catalog");
     revalidatePath("/");
     revalidatePath("/admin/banners");
     return actionSuccess(undefined);

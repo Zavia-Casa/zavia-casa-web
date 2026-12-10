@@ -9,6 +9,7 @@ export async function HeroSection() {
   const optimizedSlides = banners.map((banner) => ({
     ...banner,
     imageUrl: optimizeCloudinaryUrl(banner.imageUrl, 1600),
+    mobileImageUrl: optimizeCloudinaryUrl(banner.mobileImageUrl, 900),
   }));
 
   return <HeroCarousel slides={optimizedSlides} />;
