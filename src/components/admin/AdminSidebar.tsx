@@ -3,9 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { prefetchAdminRoute } from "@/lib/admin/queries";
+import { adminSignOutAction } from "@/actions/auth";
+import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
 import {
   LayoutDashboard,
   Package,
@@ -19,7 +21,7 @@ import {
   Settings,
   Menu,
   X,
-  ArrowLeft,
+  LogOut,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -74,6 +76,14 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  function handleConfirmSignOut() {
+    startTransition(async () => {
+      await adminSignOutAction();
+    });
+  }
 
   const navContent = (
     <div className="flex h-full flex-col">
@@ -144,17 +154,18 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-border p-4 space-y-2">
-        <p className="text-[11px] text-muted truncate" title={adminEmail}>
-          {adminEmail}
-        </p>
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-foreground/80 hover:text-chocolate"
+      <div className="shrink-0 border-t border-border p-4">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileOpen(false);
+            setConfirmSignOut(true);
+          }}
+          className="w-full inline-flex items-center justify-center gap-1.5 rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs font-medium text-foreground/85 hover:border-[#8A2C2C] hover:text-[#8A2C2C] transition-colors cursor-pointer"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Storefront</span>
-        </Link>
+          <LogOut className="h-3.5 w-3.5" />
+          <span>Sign Out</span>
+        </button>
       </div>
     </div>
   );
@@ -211,6 +222,23 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
           {navContent}
         </div>
       </aside>
+
+      <AdminConfirmModal
+        open={confirmSignOut}
+        title="Sign Out of Admin Console"
+        description={
+          <>
+            Are you sure you want to sign out of{" "}
+            <strong className="text-foreground">{adminEmail}</strong>?
+          </>
+        }
+        confirmLabel="Sign Out"
+        pendingLabel="Signing out..."
+        variant="danger"
+        isPending={isPending}
+        onConfirm={handleConfirmSignOut}
+        onCancel={() => setConfirmSignOut(false)}
+      />
     </>
   );
 }

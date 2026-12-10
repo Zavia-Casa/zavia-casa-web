@@ -3,10 +3,18 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, ShoppingBag, ArrowRight, MessageCircle } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  MessageCircle,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Truck,
+} from "lucide-react";
 import type { CatalogProduct } from "@/lib/catalog";
 import { useCart } from "@/components/storefront/CartProvider";
-import { formatMoney, cn } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 
 interface ProductDetailClientProps {
   product: CatalogProduct;
@@ -14,7 +22,8 @@ interface ProductDetailClientProps {
 
 export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const router = useRouter();
-  const { addItem, openDrawer, shippingConfig } = useCart();
+  const { items, addItem, updateQuantity, openDrawer, shippingConfig } =
+    useCart();
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
@@ -40,8 +49,10 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const [selectedSize, setSelectedSize] = useState<string>(
     firstAvailable?.size ?? sizes[0] ?? ""
   );
-  const [quantity, setQuantity] = useState(1);
-  const [submitting, setSubmitting] = useState<"cart" | "buy" | null>(null);
+  const [draftQuantity, setDraftQuantity] = useState(1);
+  const [submitting, setSubmitting] = useState<"cart" | "buy" | "sync" | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
 
   const selectedVariant = useMemo(
@@ -51,6 +62,16 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       ) ?? null,
     [product.variants, selectedColor, selectedSize]
   );
+
+  const cartItem = useMemo(
+    () =>
+      selectedVariant
+        ? items.find((item) => item.variantId === selectedVariant.id)
+        : undefined,
+    [items, selectedVariant]
+  );
+  const cartQuantity = cartItem?.quantity ?? 0;
+  const isInCart = cartQuantity > 0;
 
   const images = useMemo(() => {
     const variantImgs = (selectedVariant?.images ?? []).filter(
@@ -74,6 +95,11 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     ? Math.min(selectedVariant.stock_quantity, 20)
     : 1;
 
+  // Always show the exact cart quantity when the variant is already in the cart
+  const displayedQuantity = isInCart
+    ? cartQuantity
+    : Math.min(draftQuantity, maxQuantity);
+
   const displayPricePaise =
     selectedVariant?.price_paise && selectedVariant.price_paise > 0
       ? selectedVariant.price_paise
@@ -87,6 +113,41 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
   const hasDiscount =
     displayCompareAtPaise !== null && displayCompareAtPaise > displayPricePaise;
+  const discountPercent =
+    hasDiscount && displayCompareAtPaise
+      ? Math.round(
+          ((displayCompareAtPaise - displayPricePaise) /
+            displayCompareAtPaise) *
+            100
+        )
+      : 0;
+
+  async function handleStepQuantity(delta: number) {
+    if (!selectedVariant || !isAvailable || submitting !== null) return;
+    setError(null);
+
+    if (isInCart) {
+      const nextQty = cartQuantity + delta;
+      if (nextQty > maxQuantity) return;
+
+      setSubmitting("sync");
+      try {
+        await updateQuantity(selectedVariant.id, nextQty);
+        if (nextQty <= 0) {
+          setDraftQuantity(1);
+        }
+      } catch {
+        setError("Unable to update bag quantity. Please try again.");
+      } finally {
+        setSubmitting(null);
+      }
+      return;
+    }
+
+    setDraftQuantity((prev) =>
+      Math.max(1, Math.min(maxQuantity, prev + delta))
+    );
+  }
 
   async function handleAddToCart(buyNow = false) {
     if (!selectedVariant || !isAvailable) {
@@ -95,9 +156,20 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     }
 
     setError(null);
+
+    // If this variant is already in the cart with the exact quantity, avoid doubling it
+    if (isInCart) {
+      if (buyNow) {
+        router.push("/checkout");
+      } else {
+        openDrawer();
+      }
+      return;
+    }
+
     setSubmitting(buyNow ? "buy" : "cart");
     try {
-      await addItem(selectedVariant.id, Math.min(quantity, maxQuantity));
+      await addItem(selectedVariant.id, Math.min(draftQuantity, maxQuantity));
       if (buyNow) {
         router.push("/checkout");
       } else {
@@ -123,9 +195,9 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const activeImage = images[safeActiveImageIndex] ?? images[0];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
       {/* Gallery: Left vertical thumbnails on desktop, centered bottom thumbnails on mobile */}
-      <div className="lg:col-span-6 flex flex-col-reverse md:flex-row gap-3">
+      <div className="lg:col-span-6 flex flex-col-reverse md:flex-row gap-3 lg:sticky lg:top-24">
         {images.length > 0 && (
           <div className="flex flex-row flex-wrap items-center justify-center gap-2.5 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:w-[78px] lg:w-[86px] md:shrink-0">
             {images.map((img, idx) => (
@@ -134,10 +206,10 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                 type="button"
                 onClick={() => setActiveImageIndex(idx)}
                 className={cn(
-                  "relative h-16 w-16 sm:h-[72px] sm:w-[72px] md:h-auto md:w-full md:aspect-square shrink-0 overflow-hidden rounded-[6px] bg-ivory transition-all",
+                  "relative h-16 w-16 sm:h-[72px] sm:w-[72px] md:h-auto md:w-full md:aspect-square shrink-0 overflow-hidden rounded-[8px] bg-ivory transition-all cursor-pointer",
                   idx === safeActiveImageIndex
-                    ? "ring-2 ring-chocolate ring-offset-1 ring-offset-background"
-                    : "ring-1 ring-black/10 opacity-80 hover:opacity-100"
+                    ? "ring-2 ring-chocolate ring-offset-2 ring-offset-background"
+                    : "ring-1 ring-taupe/35 opacity-75 hover:opacity-100"
                 )}
                 aria-label={`View image ${idx + 1} of ${product.name}`}
               >
@@ -153,7 +225,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           </div>
         )}
 
-        <div className="relative flex-1 aspect-[4/4.6] w-full overflow-hidden rounded-[8px] bg-ivory">
+        <div className="relative flex-1 aspect-[4/4.6] w-full overflow-hidden rounded-[12px] bg-ivory ring-1 ring-taupe/25">
           {activeImage ? (
             <Image
               src={activeImage.cloudinary_url}
@@ -169,41 +241,52 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             </div>
           )}
           {hasDiscount && (
-            <span className="absolute top-3 left-3 rounded-[4px] bg-chocolate px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-cream-light">
-              Sale
+            <span className="absolute top-3.5 left-3.5 rounded-full bg-chocolate px-3 py-1 text-[10.5px] font-medium uppercase tracking-wider text-cream-light shadow-xs">
+              {discountPercent > 0 ? `Save ${discountPercent}%` : "Sale"}
             </span>
           )}
         </div>
       </div>
 
       {/* Details */}
-      <div className="lg:col-span-6 flex flex-col justify-center">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-          Zavia Casa
-        </p>
-        <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-normal text-foreground">
-          {product.name}
-        </h1>
+      <div className="lg:col-span-6 flex flex-col justify-start space-y-5">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.22em] text-muted">
+            Zavia Casa
+          </p>
+          <h1 className="mt-1.5 font-serif text-[28px] sm:text-[36px] lg:text-[40px] leading-[1.12] font-normal text-foreground">
+            {product.name}
+          </h1>
 
-        <div className="mt-4 flex items-baseline gap-3">
-          <span className="text-xl font-medium text-foreground">
-            {formatMoney(displayPricePaise, "INR")}
-          </span>
-          {hasDiscount && displayCompareAtPaise !== null && (
-            <span className="text-sm text-muted line-through">
-              {formatMoney(displayCompareAtPaise, "INR")}
+          <div className="mt-3.5 flex flex-wrap items-baseline gap-2.5">
+            <span className="text-2xl font-semibold text-foreground">
+              {formatMoney(displayPricePaise, "INR")}
             </span>
-          )}
+            {hasDiscount && displayCompareAtPaise !== null && (
+              <>
+                <span className="text-sm text-muted line-through">
+                  {formatMoney(displayCompareAtPaise, "INR")}
+                </span>
+                {discountPercent > 0 && (
+                  <span className="rounded-full bg-ivory px-2.5 py-0.5 text-[11px] font-medium text-chocolate">
+                    {discountPercent}% off
+                  </span>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
-        <p className="mt-5 text-sm leading-relaxed text-foreground/80">
+        <div className="h-px w-full bg-sand/80" />
+
+        <p className="text-[14px] leading-relaxed text-foreground/80">
           {product.description}
         </p>
 
         {/* Color Selector (Round Swatches) */}
         {colors.length > 0 && (
-          <div className="mt-6">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted mb-2.5">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted mb-2.5">
               Color: <span className="text-foreground">{selectedColor}</span>
             </p>
             <div className="flex flex-wrap items-center gap-3">
@@ -243,10 +326,10 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                         }
                       }
                       setActiveImageIndex(0);
-                      setQuantity(1);
+                      setDraftQuantity(1);
                     }}
                     className={cn(
-                      "relative flex h-8 w-8 items-center justify-center rounded-full transition-all",
+                      "relative flex h-9 w-9 items-center justify-center rounded-full transition-all cursor-pointer",
                       isSelected
                         ? "ring-2 ring-chocolate ring-offset-2 ring-offset-background scale-105"
                         : "ring-1 ring-black/20 hover:ring-chocolate/60",
@@ -278,8 +361,8 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
         {/* Size Selector */}
         {sizes.length > 0 && (
-          <div className="mt-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted mb-2">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted mb-2.5">
               Size: <span className="text-foreground">{selectedSize}</span>
             </p>
             <div className="flex flex-wrap gap-2">
@@ -300,14 +383,15 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                     onClick={() => {
                       setSelectedSize(size);
                       setActiveImageIndex(0);
-                      setQuantity(1);
+                      setDraftQuantity(1);
                     }}
                     className={cn(
-                      "min-w-[46px] rounded-[5px] border px-3 py-1.5 text-xs transition-colors",
+                      "min-w-[48px] rounded-[7px] px-3.5 py-2 text-xs font-medium transition-all cursor-pointer",
                       selectedSize === size
-                        ? "border-chocolate bg-chocolate font-medium text-cream-light"
-                        : "border-border bg-cream-light text-foreground hover:border-border-strong",
-                      !variantInStock && "opacity-40 line-through cursor-not-allowed"
+                        ? "bg-chocolate text-cream-light ring-1 ring-chocolate shadow-2xs"
+                        : "bg-cream-light text-foreground ring-1 ring-taupe/40 hover:ring-chocolate",
+                      !variantInStock &&
+                        "opacity-40 line-through cursor-not-allowed"
                     )}
                   >
                     {size}
@@ -318,62 +402,126 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           </div>
         )}
 
-        {/* Stock Status & Quantity */}
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          <div className="inline-flex items-center rounded-[5px] border border-border-strong/70 bg-cream-light">
-            <button
-              type="button"
-              disabled={!isAvailable || quantity <= 1}
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              aria-label="Decrease quantity"
-              className="p-2.5 text-foreground hover:text-chocolate disabled:opacity-40"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-            <span className="px-4 text-sm font-medium text-foreground">
-              {quantity}
+        {/* Quantity & Added-to-Cart Synced Card */}
+        <div className="rounded-[10px] bg-ivory/75 p-4 ring-1 ring-taupe/25 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
+              Quantity
             </span>
-            <button
-              type="button"
-              disabled={!isAvailable || quantity >= maxQuantity}
-              onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
-              aria-label="Increase quantity"
-              className="p-2.5 text-foreground hover:text-chocolate disabled:opacity-40"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
+
+            <span className="inline-flex items-center gap-1.5 text-xs">
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  !selectedVariant || !isAvailable
+                    ? "bg-[#8A2C2C]"
+                    : selectedVariant.stock_quantity <= 5
+                      ? "bg-[#B59963]"
+                      : "bg-[#1B6B46]"
+                )}
+              />
+              <span className="text-foreground/80">
+                {!selectedVariant || !isAvailable
+                  ? "Currently out of stock"
+                  : selectedVariant.stock_quantity <= 5
+                    ? `Only ${selectedVariant.stock_quantity} left`
+                    : "In stock & ready to ship"}
+              </span>
+            </span>
           </div>
 
-          <p className="text-xs text-muted">
-            {!selectedVariant || !isAvailable
-              ? "Currently out of stock"
-              : selectedVariant.stock_quantity <= 5
-                ? `Only ${selectedVariant.stock_quantity} left in stock`
-                : "In stock & ready to ship"}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center rounded-full bg-white p-1 ring-1 ring-taupe/35 shadow-2xs">
+              <button
+                type="button"
+                disabled={
+                  !isAvailable ||
+                  submitting !== null ||
+                  (!isInCart && displayedQuantity <= 1)
+                }
+                onClick={() => void handleStepQuantity(-1)}
+                aria-label="Decrease quantity"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground hover:bg-ivory hover:text-chocolate transition-colors disabled:opacity-35 cursor-pointer"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span
+                aria-live="polite"
+                className="min-w-[38px] px-2 text-center text-sm font-semibold tabular-nums text-foreground"
+              >
+                {displayedQuantity}
+              </span>
+              <button
+                type="button"
+                disabled={
+                  !isAvailable ||
+                  submitting !== null ||
+                  displayedQuantity >= maxQuantity
+                }
+                onClick={() => void handleStepQuantity(1)}
+                aria-label="Increase quantity"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground hover:bg-ivory hover:text-chocolate transition-colors disabled:opacity-35 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {isInCart ? (
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1B6B46]/12 px-3 py-1 text-xs font-medium text-[#1B6B46] ring-1 ring-[#1B6B46]/25">
+                  <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span>
+                    {submitting === "sync"
+                      ? "Updating..."
+                      : `${cartQuantity} in your bag`}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={openDrawer}
+                  className="text-xs font-medium text-chocolate underline underline-offset-4 hover:text-espresso cursor-pointer"
+                >
+                  View Bag
+                </button>
+              </div>
+            ) : (
+              <span className="text-xs text-muted">
+                Subtotal:{" "}
+                <strong className="font-semibold text-foreground">
+                  {formatMoney(displayPricePaise * displayedQuantity, "INR")}
+                </strong>
+              </span>
+            )}
+          </div>
         </div>
 
         {error && (
-          <p className="mt-3 text-xs text-[#8A2C2C]" role="alert">
+          <p className="text-xs text-[#8A2C2C]" role="alert">
             {error}
           </p>
         )}
 
         {/* Actions */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <button
             type="button"
             disabled={!isAvailable || submitting !== null}
             onClick={() => void handleAddToCart(false)}
-            className="inline-flex items-center justify-center gap-2 rounded-[5px] bg-chocolate px-6 py-3 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center justify-center gap-2 rounded-[7px] bg-chocolate px-6 py-3.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            <ShoppingBag className="h-4 w-4" />
+            {isInCart ? (
+              <Check className="h-4 w-4" strokeWidth={2} />
+            ) : (
+              <ShoppingBag className="h-4 w-4" />
+            )}
             <span>
               {submitting === "cart"
                 ? "Adding..."
-                : isAvailable
-                  ? "Add to Cart"
-                  : "Unavailable"}
+                : !isAvailable
+                  ? "Unavailable"
+                  : isInCart
+                    ? `In Bag (${cartQuantity}) · View`
+                    : "Add to Cart"}
             </span>
           </button>
 
@@ -381,7 +529,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             type="button"
             disabled={!isAvailable || submitting !== null}
             onClick={() => void handleAddToCart(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-[5px] bg-[#1B6B46] px-6 py-3 text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-[7px] bg-[#1B6B46] px-6 py-3.5 text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
             <span>
@@ -391,23 +539,30 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
         </div>
 
         {shippingConfig && (
-          <p className="mt-4 text-xs text-muted">
-            Free shipping on orders over{" "}
-            {formatMoney(shippingConfig.freeShippingThresholdPaise, "INR")} •
-            Easy 30-day returns
-          </p>
+          <div className="flex items-center gap-2.5 rounded-[8px] bg-ivory/55 px-3.5 py-2.5 text-xs text-muted">
+            <Truck className="h-4 w-4 shrink-0 text-chocolate" />
+            <span>
+              Complimentary shipping on orders over{" "}
+              <strong className="font-medium text-foreground">
+                {formatMoney(shippingConfig.freeShippingThresholdPaise, "INR")}
+              </strong>
+            </span>
+          </div>
         )}
 
         {product.features && product.features.length > 0 && (
-          <div className="mt-7 border-t border-border pt-5">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted mb-3">
+          <div className="pt-2">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted mb-3">
               Product Features
             </h2>
-            <dl className="divide-y divide-border/70 rounded-[6px] border border-border bg-cream-light">
-              {product.features.map((feat) => (
+            <dl className="rounded-[10px] bg-ivory/55 ring-1 ring-taupe/25 overflow-hidden">
+              {product.features.map((feat, idx) => (
                 <div
                   key={feat.id}
-                  className="grid grid-cols-12 gap-2 px-3.5 py-2.5 text-xs"
+                  className={cn(
+                    "grid grid-cols-12 gap-2 px-4 py-2.5 text-xs",
+                    idx % 2 === 1 && "bg-white/60"
+                  )}
                 >
                   <dt className="col-span-5 font-medium text-foreground">
                     {feat.feature_key}
@@ -440,18 +595,17 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                 </span>
               )}
             </div>
-            {(selectedColor || selectedSize) && (
-              <p className="truncate text-[11px] text-muted">
-                {[selectedColor, selectedSize].filter(Boolean).join(" · ")}
-              </p>
-            )}
+            <p className="truncate text-[11px] text-muted">
+              {[selectedColor, selectedSize].filter(Boolean).join(" · ")}
+              {isInCart ? ` · ${cartQuantity} in bag` : ""}
+            </p>
           </div>
 
           <button
             type="button"
             disabled={!isAvailable || submitting !== null}
             onClick={() => void handleAddToCart(true)}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[5px] bg-[#1B6B46] px-5 sm:px-7 py-2.5 sm:py-3 text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[7px] bg-[#1B6B46] px-5 sm:px-7 py-2.5 sm:py-3 text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
             <span>

@@ -124,12 +124,17 @@ export async function enqueueOrderStatusEmail(params: {
   recipientEmail: string;
   payload: OrderEmailPayload;
 }): Promise<{ enqueued: boolean; deduplicated: boolean }> {
+  const recipient = params.recipientEmail?.trim();
+  if (!recipient || !recipient.includes("@")) {
+    return { enqueued: false, deduplicated: false };
+  }
+
   const admin = createAdminClient();
   const dedupKey = `${params.orderId}:${params.payload.status}`;
   const { subject } = buildOrderStatusEmailTemplate(params.payload);
 
   const { error } = await admin.from("email_outbox").insert({
-    recipient_email: params.recipientEmail,
+    recipient_email: recipient,
     template_key: `order_${params.payload.status}`,
     subject,
     payload: params.payload as unknown as Json,

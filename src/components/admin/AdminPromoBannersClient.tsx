@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { updateDualPromoBannersAction } from "@/actions/admin-settings";
+import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
 import { CloudinaryImageUpload } from "@/components/admin/CloudinaryImageUpload";
 import { adminQueryKeys } from "@/lib/admin/queries";
 import type { DualPromoBannerItem } from "@/lib/catalog";
@@ -86,6 +87,10 @@ export function AdminPromoBannersClient({
   const [modalMode, setModalMode] = useState<"add" | "edit" | null>(null);
   const [draft, setDraft] = useState<PromoFormDraft>(createEmptyDraft);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [deletingPromo, setDeletingPromo] = useState<{
+    item: DualPromoBannerItem;
+    index: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!modalMode) return;
@@ -183,10 +188,29 @@ export function AdminPromoBannersClient({
     );
   }
 
-  function handleRemove(id: string) {
+  function handleConfirmDelete() {
+    if (!deletingPromo) return;
+    const targetId = deletingPromo.item.id;
     setFeedback(null);
-    const nextList = promos.filter((p) => p.id !== id);
-    persistPromos(nextList, "Promotional banner removed.");
+    const nextList = promos.filter((p) => p.id !== targetId);
+    startTransition(async () => {
+      const res = await updateDualPromoBannersAction({
+        dual: toPayload(nextList),
+      });
+
+      if (!res.success) {
+        setFeedback({ type: "error", text: res.error.message });
+        setDeletingPromo(null);
+        return;
+      }
+
+      setPromos(nextList);
+      setDeletingPromo(null);
+      setFeedback({ type: "success", text: "Promotional banner removed." });
+      void queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.banners(),
+      });
+    });
   }
 
   function handleMove(index: number, direction: -1 | 1) {
@@ -345,7 +369,7 @@ export function AdminPromoBannersClient({
                   <button
                     type="button"
                     disabled={isPending}
-                    onClick={() => handleRemove(item.id)}
+                    onClick={() => setDeletingPromo({ item, index })}
                     aria-label={`Delete Promo ${index + 1}`}
                     className="rounded-[5px] border border-border bg-background p-1.5 text-muted hover:border-[#8A2C2C] hover:text-[#8A2C2C] disabled:opacity-35"
                   >
@@ -623,6 +647,31 @@ export function AdminPromoBannersClient({
           </div>
         </div>
       )}
+
+      <AdminConfirmModal
+        open={Boolean(deletingPromo)}
+        title="Delete Promotional Banner"
+        description={
+          deletingPromo ? (
+            <>
+              Are you sure you want to delete{" "}
+              <strong className="text-foreground">
+                Card {deletingPromo.index + 1}
+                {deletingPromo.item.titleLines.length > 0
+                  ? ` (${deletingPromo.item.titleLines.join(" ")})`
+                  : ""}
+              </strong>
+              ? This will remove it from the homepage promotional section.
+            </>
+          ) : null
+        }
+        confirmLabel="Delete"
+        pendingLabel="Deleting..."
+        variant="danger"
+        isPending={isPending}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingPromo(null)}
+      />
     </>
   );
 }

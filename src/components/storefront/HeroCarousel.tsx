@@ -48,69 +48,193 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
           className="flex transition-transform duration-700 ease-out"
           style={{ transform: `translateX(-${safeIndex * 100}%)` }}
         >
-          {slides.map((slide, slideIdx) => (
-            <div
-              key={slide.id}
-              aria-hidden={slideIdx !== safeIndex}
-              className="relative w-full shrink-0 min-h-[460px] sm:min-h-[400px] lg:min-h-[430px] flex items-center"
-            >
-              {slide.imageUrl && (
-                <div className="absolute inset-0">
-                  <Image
-                    src={slide.imageUrl}
-                    alt={slide.imageAlt || slide.titleLines.join(" ") || "Featured banner"}
-                    fill
-                    priority={slideIdx === 0}
-                    sizes="(max-width: 768px) 100vw, 1320px"
-                    className="object-cover object-[72%_20%] sm:object-right-top"
-                  />
-                </div>
-              )}
+          {slides.map((slide, slideIdx) => {
+            const hasMobileImage = Boolean(slide.mobileImageUrl);
+            const hasMobileTitle = (slide.mobileTitleLines?.length ?? 0) > 0;
+            const hasMobileSubtitle = Boolean(slide.mobileSubtitle?.trim());
+            const hasMobileCta = Boolean(slide.mobileCtaLabel?.trim());
+            const hasMobileConfig =
+              hasMobileImage ||
+              hasMobileTitle ||
+              hasMobileSubtitle ||
+              hasMobileCta;
 
-              <div className="relative z-10 px-5 py-10 sm:px-10 lg:px-14 max-w-[68%] sm:max-w-lg lg:max-w-xl">
-                {slide.titleLines.length > 0 && (
-                  slideIdx === 0 ? (
-                    <h1 className="font-serif text-[30px] leading-[1.12] sm:text-[44px] lg:text-[52px] font-normal tracking-[-0.01em] text-foreground">
-                      {slide.titleLines.map((line, idx) => (
-                        <span key={`${line}-${idx}`}>
-                          {idx > 0 && <br />}
-                          {line}
-                        </span>
-                      ))}
-                    </h1>
-                  ) : (
-                    <h2 className="font-serif text-[30px] leading-[1.12] sm:text-[44px] lg:text-[52px] font-normal tracking-[-0.01em] text-foreground">
-                      {slide.titleLines.map((line, idx) => (
-                        <span key={`${line}-${idx}`}>
-                          {idx > 0 && <br />}
-                          {line}
-                        </span>
-                      ))}
-                    </h2>
-                  )
-                )}
+            const desktopTitle = slide.titleLines;
+            const desktopSubtitle = slide.subtitle;
+            const desktopCta = slide.ctaLabel;
+            const hasDesktopContent =
+              desktopTitle.length > 0 ||
+              Boolean(desktopSubtitle) ||
+              Boolean(desktopCta && slide.ctaHref);
+            const hasMobileContent =
+              hasMobileTitle ||
+              hasMobileSubtitle ||
+              Boolean(hasMobileCta && slide.ctaHref);
 
-                {slide.subtitle && (
-                  <p className="mt-3 sm:mt-4 text-[12.5px] sm:text-[15px] leading-relaxed text-foreground/80 max-w-[230px] sm:max-w-[340px]">
-                    {slide.subtitle}
-                  </p>
-                )}
+            const renderLines = (lines: string[]) =>
+              lines.map((line, idx) => (
+                <span key={`${line}-${idx}`}>
+                  {idx > 0 && <br />}
+                  {line}
+                </span>
+              ));
 
-                {slide.ctaLabel && slide.ctaHref && (
-                  <div className="mt-5 sm:mt-7">
-                    <Link
-                      href={slide.ctaHref}
-                      tabIndex={slideIdx === safeIndex ? 0 : -1}
-                      className="inline-flex items-center gap-2 rounded-[5px] bg-chocolate px-4 py-2.5 sm:px-6 sm:py-3 text-[12px] sm:text-[13px] font-medium text-cream-light hover:bg-espresso transition-colors"
-                    >
-                      <span>{slide.ctaLabel}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
+            return (
+              <div
+                key={slide.id}
+                aria-hidden={slideIdx !== safeIndex}
+                className="relative w-full shrink-0 min-h-[460px] sm:min-h-[400px] lg:min-h-[430px] flex items-center"
+              >
+                {(slide.imageUrl || slide.mobileImageUrl) && (
+                  <div className="absolute inset-0">
+                    {slide.mobileImageUrl && (
+                      <Image
+                        src={slide.mobileImageUrl}
+                        alt={
+                          slide.imageAlt ||
+                          (hasMobileTitle
+                            ? slide.mobileTitleLines!.join(" ")
+                            : desktopTitle.join(" ")) ||
+                          "Featured mobile banner"
+                        }
+                        fill
+                        priority={slideIdx === 0}
+                        sizes="100vw"
+                        className={cn(
+                          "object-cover object-center",
+                          slide.imageUrl ? "sm:hidden" : ""
+                        )}
+                      />
+                    )}
+                    {slide.imageUrl && (
+                      <Image
+                        src={slide.imageUrl}
+                        alt={
+                          slide.imageAlt ||
+                          desktopTitle.join(" ") ||
+                          "Featured banner"
+                        }
+                        fill
+                        priority={slideIdx === 0}
+                        sizes="(max-width: 768px) 100vw, 1320px"
+                        className={cn(
+                          "object-cover object-[72%_20%] sm:object-right-top",
+                          slide.mobileImageUrl ? "hidden sm:block" : ""
+                        )}
+                      />
+                    )}
                   </div>
                 )}
+
+                {/* Mobile-specific content when Mobile Responsive tab is configured */}
+                {hasMobileConfig ? (
+                  <>
+                    {hasMobileContent && (
+                      <div className="sm:hidden relative z-10 px-5 py-10 max-w-[72%]">
+                        {hasMobileTitle &&
+                          (slideIdx === 0 ? (
+                            <h1 className="font-serif text-[30px] leading-[1.12] font-normal tracking-[-0.01em] text-foreground">
+                              {renderLines(slide.mobileTitleLines!)}
+                            </h1>
+                          ) : (
+                            <h2 className="font-serif text-[30px] leading-[1.12] font-normal tracking-[-0.01em] text-foreground">
+                              {renderLines(slide.mobileTitleLines!)}
+                            </h2>
+                          ))}
+
+                        {hasMobileSubtitle && (
+                          <p className="mt-3 text-[12.5px] leading-relaxed text-foreground/80 max-w-[230px]">
+                            {slide.mobileSubtitle}
+                          </p>
+                        )}
+
+                        {hasMobileCta && slide.ctaHref && (
+                          <div className="mt-5">
+                            <Link
+                              href={slide.ctaHref}
+                              tabIndex={slideIdx === safeIndex ? 0 : -1}
+                              className="inline-flex items-center gap-2 rounded-[5px] bg-chocolate px-4 py-2.5 text-[12px] font-medium text-cream-light hover:bg-espresso transition-colors"
+                            >
+                              <span>{slide.mobileCtaLabel}</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {hasDesktopContent && (
+                      <div className="hidden sm:block relative z-10 px-10 lg:px-14 max-w-lg lg:max-w-xl py-10">
+                        {desktopTitle.length > 0 &&
+                          (slideIdx === 0 ? (
+                            <h1 className="font-serif text-[44px] lg:text-[52px] leading-[1.12] font-normal tracking-[-0.01em] text-foreground">
+                              {renderLines(desktopTitle)}
+                            </h1>
+                          ) : (
+                            <h2 className="font-serif text-[44px] lg:text-[52px] leading-[1.12] font-normal tracking-[-0.01em] text-foreground">
+                              {renderLines(desktopTitle)}
+                            </h2>
+                          ))}
+
+                        {desktopSubtitle && (
+                          <p className="mt-4 text-[15px] leading-relaxed text-foreground/80 max-w-[340px]">
+                            {desktopSubtitle}
+                          </p>
+                        )}
+
+                        {desktopCta && slide.ctaHref && (
+                          <div className="mt-7">
+                            <Link
+                              href={slide.ctaHref}
+                              tabIndex={slideIdx === safeIndex ? 0 : -1}
+                              className="inline-flex items-center gap-2 rounded-[5px] bg-chocolate px-6 py-3 text-[13px] font-medium text-cream-light hover:bg-espresso transition-colors"
+                            >
+                              <span>{desktopCta}</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  hasDesktopContent && (
+                    <div className="relative z-10 px-5 py-10 sm:px-10 lg:px-14 max-w-[68%] sm:max-w-lg lg:max-w-xl">
+                      {desktopTitle.length > 0 &&
+                        (slideIdx === 0 ? (
+                          <h1 className="font-serif text-[30px] leading-[1.12] sm:text-[44px] lg:text-[52px] font-normal tracking-[-0.01em] text-foreground">
+                            {renderLines(desktopTitle)}
+                          </h1>
+                        ) : (
+                          <h2 className="font-serif text-[30px] leading-[1.12] sm:text-[44px] lg:text-[52px] font-normal tracking-[-0.01em] text-foreground">
+                            {renderLines(desktopTitle)}
+                          </h2>
+                        ))}
+
+                      {desktopSubtitle && (
+                        <p className="mt-3 sm:mt-4 text-[12.5px] sm:text-[15px] leading-relaxed text-foreground/80 max-w-[230px] sm:max-w-[340px]">
+                          {desktopSubtitle}
+                        </p>
+                      )}
+
+                      {desktopCta && slide.ctaHref && (
+                        <div className="mt-5 sm:mt-7">
+                          <Link
+                            href={slide.ctaHref}
+                            tabIndex={slideIdx === safeIndex ? 0 : -1}
+                            className="inline-flex items-center gap-2 rounded-[5px] bg-chocolate px-4 py-2.5 sm:px-6 sm:py-3 text-[12px] sm:text-[13px] font-medium text-cream-light hover:bg-espresso transition-colors"
+                          >
+                            <span>{desktopCta}</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  )
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Navigation Controls (shown only when 2+ banners exist) */}
