@@ -6,6 +6,7 @@ export interface WhatsAppConfig {
 
 export interface WhatsAppOrderItemSummary {
   productName: string;
+  productCode?: string | null;
   variantColor: string;
   variantSize: string;
   quantity: number;
@@ -85,6 +86,7 @@ export function buildWhatsAppOrderMessage(
 ): string {
   const itemLines = input.items.flatMap((item, index) => [
     `${index + 1}. *${item.productName}*`,
+    ...(item.productCode?.trim() ? [`   Product Code: ${item.productCode.trim()}`] : []),
     `   Color: ${item.variantColor} | Size: ${item.variantSize} | Qty: ${item.quantity}`,
     `   Amount: ${formatInr(item.lineTotalPaise)}`,
   ]);

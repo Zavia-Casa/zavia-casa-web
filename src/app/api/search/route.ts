@@ -13,6 +13,7 @@ export interface SearchSuggestionItem {
   id: string;
   name: string;
   slug: string;
+  productCode: string | null;
   pricePaise: number;
   compareAtPricePaise: number | null;
   imageUrl: string | null;
@@ -35,6 +36,7 @@ function toSuggestionItem(
     id: product.id,
     name: product.name,
     slug: product.slug,
+    productCode: product.product_code ?? null,
     pricePaise: product.price_paise,
     compareAtPricePaise: product.compare_at_price_paise,
     imageUrl: optimizeCloudinaryUrl(rawImg, 480) ?? rawImg,

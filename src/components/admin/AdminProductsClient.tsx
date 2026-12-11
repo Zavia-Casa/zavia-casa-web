@@ -532,7 +532,9 @@ export function AdminProductsClient({
                               {product.name}
                             </button>
                             <p className="mt-0.5 text-[11px] text-muted truncate">
-                              {primarySku}
+                              {product.product_code
+                                ? `${product.product_code} · ${primarySku}`
+                                : primarySku}
                             </p>
                           </div>
                         </div>

@@ -251,9 +251,16 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       {/* Details */}
       <div className="lg:col-span-6 flex flex-col justify-start space-y-5">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.22em] text-muted">
-            Zavia Casa
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] uppercase tracking-[0.22em] text-muted">
+              Zavia Casa
+            </p>
+            {product.product_code && (
+              <span className="inline-flex items-center rounded-[5px] bg-ivory px-2.5 py-0.5 text-[11px] font-medium tracking-[0.06em] text-chocolate ring-1 ring-taupe/35">
+                Code: {product.product_code}
+              </span>
+            )}
+          </div>
           <h1 className="mt-1.5 font-serif text-[28px] sm:text-[36px] lg:text-[40px] leading-[1.12] font-normal text-foreground">
             {product.name}
           </h1>
