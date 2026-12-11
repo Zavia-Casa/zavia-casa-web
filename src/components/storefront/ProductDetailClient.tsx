@@ -14,13 +14,20 @@ import {
 } from "lucide-react";
 import type { CatalogProduct } from "@/lib/catalog";
 import { useCart } from "@/components/storefront/CartProvider";
+import { buildDirectWhatsAppProductUrl } from "@/lib/whatsapp";
 import { cn, formatMoney } from "@/lib/utils";
 
 interface ProductDetailClientProps {
   product: CatalogProduct;
+  whatsappNumber?: string | null;
+  whatsappStoreNote?: string | null;
 }
 
-export function ProductDetailClient({ product }: ProductDetailClientProps) {
+export function ProductDetailClient({
+  product,
+  whatsappNumber = null,
+  whatsappStoreNote = null,
+}: ProductDetailClientProps) {
   const router = useRouter();
   const { items, addItem, updateQuantity, openDrawer, shippingConfig } =
     useCart();
@@ -149,7 +156,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     );
   }
 
-  async function handleAddToCart(buyNow = false) {
+  async function handleAddToCart() {
     if (!selectedVariant || !isAvailable) {
       setError("Please select an available size and color.");
       return;
@@ -159,27 +166,55 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
     // If this variant is already in the cart with the exact quantity, avoid doubling it
     if (isInCart) {
-      if (buyNow) {
-        router.push("/checkout");
-      } else {
-        openDrawer();
-      }
+      openDrawer();
       return;
     }
 
-    setSubmitting(buyNow ? "buy" : "cart");
+    setSubmitting("cart");
     try {
       await addItem(selectedVariant.id, Math.min(draftQuantity, maxQuantity));
-      if (buyNow) {
-        router.push("/checkout");
-      } else {
-        openDrawer();
-      }
+      openDrawer();
     } catch {
       setError("Unable to add this piece to your bag. Please try again.");
     } finally {
       setSubmitting(null);
     }
+  }
+
+  function handleDirectWhatsAppOrder() {
+    if (!selectedVariant || !isAvailable) {
+      setError("Please select an available size and color.");
+      return;
+    }
+
+    if (!whatsappNumber) {
+      // Fallback to checkout if WhatsApp is not configured
+      router.push("/checkout");
+      return;
+    }
+
+    setError(null);
+    setSubmitting("buy");
+
+    const qty = displayedQuantity;
+    const productUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/products/${product.slug}`
+        : undefined;
+
+    const url = buildDirectWhatsAppProductUrl(whatsappNumber, {
+      productName: product.name,
+      productCode: product.product_code,
+      variantColor: selectedVariant.color,
+      variantSize: selectedVariant.size,
+      quantity: qty,
+      unitPricePaise: displayPricePaise,
+      totalPaise: displayPricePaise * qty,
+      productUrl,
+      storeNote: whatsappStoreNote,
+    });
+
+    window.location.href = url;
   }
 
   const colorHexByName = useMemo(() => {
@@ -513,7 +548,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           <button
             type="button"
             disabled={!isAvailable || submitting !== null}
-            onClick={() => void handleAddToCart(false)}
+            onClick={() => void handleAddToCart()}
             className="inline-flex items-center justify-center gap-2 rounded-[7px] bg-chocolate px-6 py-3.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isInCart ? (
@@ -535,7 +570,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           <button
             type="button"
             disabled={!isAvailable || submitting !== null}
-            onClick={() => void handleAddToCart(true)}
+            onClick={handleDirectWhatsAppOrder}
             className="inline-flex items-center justify-center gap-2 rounded-[7px] bg-[#1B6B46] px-6 py-3.5 text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
@@ -611,7 +646,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           <button
             type="button"
             disabled={!isAvailable || submitting !== null}
-            onClick={() => void handleAddToCart(true)}
+            onClick={handleDirectWhatsAppOrder}
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[7px] bg-[#1B6B46] px-5 sm:px-7 py-2.5 sm:py-3 text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <MessageCircle className="h-4 w-4" strokeWidth={1.8} />

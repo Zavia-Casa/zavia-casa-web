@@ -8,6 +8,7 @@ import {
   getRelatedProductsByCategory,
 } from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
+import { getWhatsAppConfig } from "@/lib/whatsapp-server";
 import { ProductDetailClient } from "@/components/storefront/ProductDetailClient";
 import { ProductCard } from "@/components/storefront/ProductCard";
 
@@ -55,9 +56,12 @@ async function ProductDetailContent({
     notFound();
   }
 
-  const relatedProducts = product.category_id
-    ? await getRelatedProductsByCategory(product.category_id, product.id, 4)
-    : [];
+  const [relatedProducts, whatsappConfig] = await Promise.all([
+    product.category_id
+      ? getRelatedProductsByCategory(product.category_id, product.id, 4)
+      : Promise.resolve([]),
+    getWhatsAppConfig(),
+  ]);
 
   const inStock = product.variants.some(
     (v) => v.is_active && v.stock_quantity > 0
@@ -91,7 +95,11 @@ async function ProductDetailContent({
           __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <ProductDetailClient product={product} />
+      <ProductDetailClient
+        product={product}
+        whatsappNumber={whatsappConfig?.enabled ? whatsappConfig.number : null}
+        whatsappStoreNote={whatsappConfig?.storeNote ?? null}
+      />
 
       {relatedProducts.length > 0 && (
         <section
