@@ -6,7 +6,6 @@ import { getAuthenticatedUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { UserAddressRecord } from "@/actions/addresses";
 import { CheckoutForm } from "@/components/storefront/CheckoutForm";
-import { formatWhatsAppDisplay } from "@/lib/whatsapp";
 import { getWhatsAppConfig } from "@/lib/whatsapp-server";
 
 export const metadata: Metadata = {
@@ -51,14 +50,9 @@ async function CheckoutLoader() {
   return (
     <CheckoutForm
       initialFullName={fullName}
-      initialEmail={user?.email ?? ""}
       initialPhone={phone}
       savedAddresses={savedAddresses}
       whatsappEnabled={Boolean(whatsappConfig?.enabled)}
-      whatsappNumberDisplay={
-        whatsappConfig?.number ? formatWhatsAppDisplay(whatsappConfig.number) : ""
-      }
-      whatsappStoreNote={whatsappConfig?.storeNote ?? ""}
     />
   );
 }

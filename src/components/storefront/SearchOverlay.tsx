@@ -273,10 +273,15 @@ export function SearchOverlay({
 
                           {/* Aligned Title & Category */}
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               {item.categoryName && (
                                 <span className="text-[10px] uppercase tracking-[0.14em] text-muted truncate">
                                   {item.categoryName}
+                                </span>
+                              )}
+                              {item.productCode && (
+                                <span className="rounded bg-ivory px-1.5 py-0.5 text-[9px] font-medium tracking-[0.04em] text-chocolate ring-1 ring-taupe/30 shrink-0">
+                                  {item.productCode}
                                 </span>
                               )}
                               {item.isRelated && (

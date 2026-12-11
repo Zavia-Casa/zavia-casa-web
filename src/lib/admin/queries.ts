@@ -73,6 +73,7 @@ export interface AdminProductsData {
     category_id: string | null;
     name: string;
     slug: string;
+    product_code: string | null;
     description: string;
     price_paise: number;
     compare_at_price_paise: number | null;

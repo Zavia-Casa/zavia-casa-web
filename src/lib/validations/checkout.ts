@@ -55,13 +55,7 @@ export const checkoutSchema = z.object({
       return cleaned.length > 0 ? cleaned.slice(0, 150) : null;
     }),
   city: sanitizedString(2, 100),
-  district: z
-    .string()
-    .optional()
-    .transform((v) => {
-      const cleaned = v ? sanitizeText(v) : "";
-      return cleaned.length > 0 ? cleaned.slice(0, 100) : null;
-    }),
+  district: sanitizedString(2, 100),
   state: sanitizedString(2, 100),
   pinCode: indianPinCodeSchema,
   items: z.array(checkoutItemSchema).min(1, "Your cart is empty").max(50),

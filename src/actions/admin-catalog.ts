@@ -210,6 +210,7 @@ const saveAdminProductSchema = z.object({
   categoryId: uuidSchema.nullable().optional(),
   name: sanitizedString(2, 150),
   slug: slugSchema,
+  productCode: z.string().trim().max(40).optional().default(""),
   description: z.string().trim().max(3000).default(""),
   pricePaise: positiveIntSchema,
   compareAtPricePaise: nonNegativeIntSchema.nullable().optional(),
@@ -323,22 +324,46 @@ export async function saveAdminProductAction(
       seenPairs.add(pairKey);
     }
 
-    // 1. Check slug uniqueness + load sizes/colors maps in parallel
-    const [{ data: existingSlugRow }, { data: sizeRows }, { data: colorRows }] =
-      await Promise.all([
-        admin
-          .from("products")
-          .select("id")
-          .eq("slug", parsed.slug)
-          .maybeSingle(),
-        admin.from("sizes").select("id, name"),
-        admin.from("colors").select("id, name"),
-      ]);
+    const cleanProductCode = parsed.productCode.trim();
+
+    // 1. Check slug & product_code uniqueness + load sizes/colors maps in parallel
+    const [
+      { data: existingSlugRow },
+      { data: existingCodeRow },
+      { data: sizeRows },
+      { data: colorRows },
+    ] = await Promise.all([
+      admin
+        .from("products")
+        .select("id")
+        .eq("slug", parsed.slug)
+        .maybeSingle(),
+      cleanProductCode
+        ? admin
+            .from("products")
+            .select("id")
+            .ilike("product_code", cleanProductCode)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      admin.from("sizes").select("id, name"),
+      admin.from("colors").select("id, name"),
+    ]);
 
     if (existingSlugRow && existingSlugRow.id !== parsed.id) {
       throw new ValidationError("A product with this slug already exists.", {
         slug: ["This slug is already in use. Please choose another."],
       });
+    }
+
+    if (existingCodeRow && existingCodeRow.id !== parsed.id) {
+      throw new ValidationError(
+        "A product with this product code already exists.",
+        {
+          productCode: [
+            "This product code is already in use. Please choose another.",
+          ],
+        }
+      );
     }
 
     const sizeIdByName = new Map(
@@ -375,6 +400,7 @@ export async function saveAdminProductAction(
           category_id: parsed.categoryId,
           name: parsed.name,
           slug: parsed.slug,
+          product_code: cleanProductCode || null,
           description: parsed.description,
           price_paise: parsed.pricePaise,
           compare_at_price_paise: compareAtPaise,
@@ -397,6 +423,7 @@ export async function saveAdminProductAction(
           category_id: parsed.categoryId,
           name: parsed.name,
           slug: parsed.slug,
+          product_code: cleanProductCode || null,
           description: parsed.description,
           price_paise: parsed.pricePaise,
           compare_at_price_paise: compareAtPaise,
