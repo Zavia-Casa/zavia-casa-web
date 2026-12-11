@@ -174,13 +174,36 @@ export async function createOrderAction(
     const { data: itemRows } = await admin
       .from("order_items")
       .select(
-        "product_name, variant_color, variant_size, quantity, line_total_paise"
+        "product_id, product_name, variant_color, variant_size, quantity, line_total_paise"
       )
       .eq("order_id", orderResult.order_id);
+
+    const productIds = Array.from(
+      new Set(
+        (itemRows ?? [])
+          .map((row) => row.product_id)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+
+    const { data: productCodeRows } =
+      productIds.length > 0
+        ? await admin
+            .from("products")
+            .select("id, product_code")
+            .in("id", productIds)
+        : { data: [] };
+
+    const productCodeById = new Map(
+      (productCodeRows ?? []).map((p) => [p.id, p.product_code ?? null])
+    );
 
     const summaryItems: WhatsAppOrderItemSummary[] = (itemRows ?? []).map(
       (row) => ({
         productName: row.product_name,
+        productCode: row.product_id
+          ? (productCodeById.get(row.product_id) ?? null)
+          : null,
         variantColor: row.variant_color,
         variantSize: row.variant_size,
         quantity: row.quantity,

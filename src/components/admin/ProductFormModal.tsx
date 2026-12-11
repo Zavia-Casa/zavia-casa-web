@@ -67,6 +67,7 @@ export interface AdminProductRecord {
   category_id: string | null;
   name: string;
   slug: string;
+  product_code?: string | null;
   description: string;
   price_paise: number;
   compare_at_price_paise: number | null;
@@ -207,6 +208,7 @@ function ProductFormModalContent({
   // 2. Core Product Fields
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
+  const [productCode, setProductCode] = useState(product?.product_code ?? "");
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(Boolean(product));
   const [description, setDescription] = useState(product?.description ?? "");
   const [categoryId, setCategoryId] = useState(defaultCategoryId);
@@ -898,6 +900,7 @@ function ProductFormModalContent({
         categoryId,
         name: cleanName,
         slug: cleanSlug,
+        productCode: productCode.trim(),
         description: description.trim(),
         pricePaise: finalPricePaise,
         compareAtPricePaise: finalCompareAtPaise,
@@ -1091,7 +1094,7 @@ function ProductFormModalContent({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
                   htmlFor="pf-category"
@@ -1115,27 +1118,50 @@ function ProductFormModalContent({
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center gap-5 py-2">
-                <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isActive}
-                    onChange={(e) => setIsActive(e.target.checked)}
-                    className="h-4 w-4 accent-chocolate rounded"
-                  />
-                  <span>Active on storefront</span>
+              <div>
+                <label
+                  htmlFor="pf-product-code"
+                  className="block text-xs font-medium mb-1"
+                >
+                  Product Code
                 </label>
-
-                <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isFeatured}
-                    onChange={(e) => setIsFeatured(e.target.checked)}
-                    className="h-4 w-4 accent-chocolate rounded"
-                  />
-                  <span>Featured / Best Seller</span>
-                </label>
+                <input
+                  id="pf-product-code"
+                  type="text"
+                  maxLength={40}
+                  value={productCode}
+                  onChange={(e) => setProductCode(e.target.value)}
+                  placeholder="e.g. ZC-101"
+                  className="w-full rounded-[5px] border border-border-strong/70 bg-cream-light px-3 py-2 text-xs uppercase placeholder:normal-case"
+                />
+                {fieldErrors.productCode && (
+                  <p className="mt-1 text-[11px] text-[#8A2C2C]">
+                    {fieldErrors.productCode[0]}
+                  </p>
+                )}
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-5 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isActive}
+                  onChange={(e) => setIsActive(e.target.checked)}
+                  className="h-4 w-4 accent-chocolate rounded"
+                />
+                <span>Active on storefront</span>
+              </label>
+
+              <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isFeatured}
+                  onChange={(e) => setIsFeatured(e.target.checked)}
+                  className="h-4 w-4 accent-chocolate rounded"
+                />
+                <span>Featured / Best Seller</span>
+              </label>
             </div>
 
             <div>

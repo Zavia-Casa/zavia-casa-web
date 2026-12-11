@@ -356,10 +356,12 @@ export async function GET(request: NextRequest) {
 
           if (skuMatchIds.length > 0) {
             query = query.or(
-              `name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%,id.in.(${skuMatchIds.join(",")})`
+              `name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%,product_code.ilike.%${safeQ}%,id.in.(${skuMatchIds.join(",")})`
             );
           } else {
-            query = query.or(`name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%`);
+            query = query.or(
+              `name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%,product_code.ilike.%${safeQ}%`
+            );
           }
         }
 

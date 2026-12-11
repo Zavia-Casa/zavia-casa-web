@@ -23,6 +23,8 @@ import {
   createOrderAction,
   type CreateOrderResult,
 } from "@/actions/checkout";
+import { StateSelect } from "@/components/storefront/StateSelect";
+import { matchIndianState } from "@/lib/constants/india";
 import { cn, formatMoney } from "@/lib/utils";
 
 interface CheckoutFormProps {
@@ -31,8 +33,6 @@ interface CheckoutFormProps {
   initialPhone?: string;
   savedAddresses?: UserAddressRecord[];
   whatsappEnabled?: boolean;
-  whatsappNumberDisplay?: string;
-  whatsappStoreNote?: string;
 }
 
 type CheckoutUiState =
@@ -46,12 +46,9 @@ type CheckoutUiState =
 
 export function CheckoutForm({
   initialFullName = "",
-  initialEmail = "",
   initialPhone = "",
   savedAddresses = [],
   whatsappEnabled = false,
-  whatsappNumberDisplay = "",
-  whatsappStoreNote = "",
 }: CheckoutFormProps) {
   const {
     items,
@@ -77,7 +74,7 @@ export function CheckoutForm({
   const [fullName, setFullName] = useState(
     defaultSavedAddress?.full_name ?? initialFullName
   );
-  const [email, setEmail] = useState(initialEmail);
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState(
     defaultSavedAddress?.phone ?? initialPhone
   );
@@ -89,7 +86,9 @@ export function CheckoutForm({
   );
   const [city, setCity] = useState(defaultSavedAddress?.city ?? "");
   const [district, setDistrict] = useState(defaultSavedAddress?.district ?? "");
-  const [state, setState] = useState(defaultSavedAddress?.state ?? "");
+  const [state, setState] = useState(() =>
+    matchIndianState(defaultSavedAddress?.state)
+  );
   const [pinCode, setPinCode] = useState(
     defaultSavedAddress?.postal_code ?? ""
   );
@@ -102,7 +101,7 @@ export function CheckoutForm({
     setLandmark(addr.landmark ?? "");
     setCity(addr.city);
     setDistrict(addr.district);
-    setState(addr.state);
+    setState(matchIndianState(addr.state));
     setPinCode(addr.postal_code);
     setFieldErrors({});
   }
@@ -358,7 +357,7 @@ export function CheckoutForm({
   const isBusy = isPending || checkoutState.kind === "processing";
 
   const inputClass =
-    "w-full rounded-[6px] bg-white px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none transition-shadow";
+    "w-full rounded-[6px] bg-white px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs sm:text-sm text-foreground placeholder:text-[11.5px] sm:placeholder:text-sm placeholder:text-muted ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none transition-shadow";
 
   return (
     <form
@@ -496,7 +495,7 @@ export function CheckoutForm({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter email address"
+              placeholder="Email"
               className={inputClass}
             />
             {renderFieldError("email")}
@@ -566,30 +565,29 @@ export function CheckoutForm({
 
           <div>
             <label htmlFor="co-district" className="block text-xs font-medium text-foreground mb-1.5">
-              District (optional)
+              District *
             </label>
             <input
               id="co-district"
               type="text"
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
+              required
               placeholder="Enter district"
               className={inputClass}
             />
+            {renderFieldError("district")}
           </div>
 
           <div>
             <label htmlFor="co-state" className="block text-xs font-medium text-foreground mb-1.5">
               State *
             </label>
-            <input
+            <StateSelect
               id="co-state"
-              type="text"
               value={state}
-              onChange={(e) => setState(e.target.value)}
-              required
-              placeholder="Enter state"
-              className={inputClass}
+              onChange={setState}
+              placeholder="Select state / UT"
             />
             {renderFieldError("state")}
           </div>
@@ -689,23 +687,18 @@ export function CheckoutForm({
             </div>
           </div>
 
-          {/* WhatsApp Order Flow Card */}
-          <div className="rounded-[8px] bg-white p-3.5 space-y-1.5 ring-1 ring-[#128C7E]/25">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#128C7E]">
-              <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-              <span>Order via WhatsApp</span>
+          {!whatsappEnabled && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-[6px] bg-[#FDF4F4] p-3 text-xs text-[#8A2C2C] ring-1 ring-[#8A2C2C]/25"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>
+                WhatsApp ordering is currently unavailable. Please configure the
+                WhatsApp Business number in Admin Settings.
+              </span>
             </div>
-            <p className="text-[11.5px] leading-relaxed text-muted">
-              {whatsappEnabled
-                ? `Your order is saved with a tracking ID and sent directly to our WhatsApp desk${whatsappNumberDisplay ? ` (${whatsappNumberDisplay})` : ""} for instant confirmation.`
-                : "WhatsApp ordering is currently unavailable. Please configure the WhatsApp Business number in Admin Settings."}
-            </p>
-            {whatsappStoreNote && whatsappEnabled && (
-              <p className="text-[11px] font-medium text-foreground/85 pt-0.5">
-                {whatsappStoreNote}
-              </p>
-            )}
-          </div>
+          )}
 
           {checkoutState.kind === "processing" && (
             <div className="flex items-center gap-2 rounded-[6px] bg-white p-3 text-xs text-foreground ring-1 ring-taupe/35">

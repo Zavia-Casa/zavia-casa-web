@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, MapPin, Pencil, Plus, Star, Trash2, X } from "lucide-react";
+import { StateSelect } from "@/components/storefront/StateSelect";
+import { matchIndianState } from "@/lib/constants/india";
 import {
   deleteUserAddressAction,
   saveUserAddressAction,
@@ -70,7 +72,7 @@ export function AccountAddressesClient({
     setLandmark(addr.landmark ?? "");
     setCity(addr.city);
     setDistrict(addr.district);
-    setStateName(addr.state);
+    setStateName(matchIndianState(addr.state));
     setPostalCode(addr.postal_code);
     setIsDefault(addr.is_default);
     setFormError(null);
@@ -446,13 +448,10 @@ export function AccountAddressesClient({
                   <label className="block text-xs font-medium text-foreground mb-1">
                     State *
                   </label>
-                  <input
-                    type="text"
-                    required
+                  <StateSelect
                     value={stateName}
-                    onChange={(e) => setStateName(e.target.value)}
-                    placeholder="Enter state"
-                    className="w-full rounded-[6px] bg-white px-3.5 py-2 text-sm text-foreground placeholder:text-muted ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none"
+                    onChange={setStateName}
+                    placeholder="Select state / UT"
                   />
                 </div>
                 <div>
