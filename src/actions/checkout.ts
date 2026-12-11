@@ -29,7 +29,6 @@ export interface CreateOrderResult {
   shippingPaise: number;
   totalPaise: number;
   isGuest: boolean;
-  guestTrackingPath: string | null;
   whatsappUrl: string;
   whatsappNumberDisplay: string;
   whatsappMessage: string;
@@ -94,16 +93,6 @@ async function getClientIp(): Promise<string> {
     return forwarded.split(",")[0]?.trim() || "unknown";
   }
   return hdrs.get("x-real-ip") || "unknown";
-}
-
-async function getSiteOrigin(): Promise<string> {
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  }
-  const hdrs = await headers();
-  const host = hdrs.get("x-forwarded-host") || hdrs.get("host");
-  const proto = hdrs.get("x-forwarded-proto") || "https";
-  return host ? `${proto}://${host}` : "https://zaviacasa.com";
 }
 
 export async function createOrderAction(
@@ -211,16 +200,6 @@ export async function createOrderAction(
       })
     );
 
-    const guestTrackingPath =
-      !orderResult.is_duplicate && rawGuestToken
-        ? `/orders/track?token=${encodeURIComponent(rawGuestToken)}`
-        : null;
-
-    const origin = await getSiteOrigin();
-    const absoluteTrackingUrl = guestTrackingPath
-      ? `${origin}${guestTrackingPath}`
-      : null;
-
     const whatsappMessage = buildWhatsAppOrderMessage({
       orderNumber: orderResult.order_number,
       customerName: parsed.fullName,
@@ -236,7 +215,6 @@ export async function createOrderAction(
       shippingPaise: orderResult.shipping_paise,
       totalPaise: orderResult.total_paise,
       items: summaryItems,
-      trackingUrl: absoluteTrackingUrl,
       storeNote: whatsappConfig.storeNote,
     });
 
@@ -251,7 +229,6 @@ export async function createOrderAction(
       shippingPaise: orderResult.shipping_paise,
       totalPaise: orderResult.total_paise,
       isGuest,
-      guestTrackingPath,
       whatsappUrl,
       whatsappNumberDisplay: formatWhatsAppDisplay(whatsappConfig.number),
       whatsappMessage,

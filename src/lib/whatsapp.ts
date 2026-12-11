@@ -28,7 +28,18 @@ export interface WhatsAppOrderMessageInput {
   shippingPaise: number;
   totalPaise: number;
   items: WhatsAppOrderItemSummary[];
-  trackingUrl?: string | null;
+  storeNote?: string | null;
+}
+
+export interface DirectWhatsAppProductInput {
+  productName: string;
+  productCode?: string | null;
+  variantColor: string;
+  variantSize: string;
+  quantity: number;
+  unitPricePaise: number;
+  totalPaise: number;
+  productUrl?: string | null;
   storeNote?: string | null;
 }
 
@@ -122,10 +133,6 @@ export function buildWhatsAppOrderMessage(
   lines.push(`State: ${input.state}`);
   lines.push(`PIN Code: ${input.postalCode}`);
 
-  if (input.trackingUrl) {
-    lines.push("", `Track Order: ${input.trackingUrl}`);
-  }
-
   if (input.storeNote?.trim()) {
     lines.push("", `Note: ${input.storeNote.trim()}`);
   }
@@ -133,6 +140,52 @@ export function buildWhatsAppOrderMessage(
   lines.push("", "Please confirm my order and share payment details.");
 
   return lines.join("\n");
+}
+
+export function buildDirectWhatsAppProductMessage(
+  input: DirectWhatsAppProductInput
+): string {
+  const lines: string[] = [
+    "*ZAVIA CASA — PRODUCT ORDER*",
+    "",
+    `*${input.productName}*`,
+  ];
+
+  if (input.productCode?.trim()) {
+    lines.push(`Product Code: ${input.productCode.trim()}`);
+  }
+
+  lines.push(
+    `Color: ${input.variantColor} | Size: ${input.variantSize}`,
+    `Quantity: ${input.quantity}`,
+    `Price: ${formatInr(input.unitPricePaise)}`,
+    `*Total Amount: ${formatInr(input.totalPaise)}*`
+  );
+
+  if (input.productUrl?.trim()) {
+    lines.push(`Product Link: ${input.productUrl.trim()}`);
+  }
+
+  if (input.storeNote?.trim()) {
+    lines.push("", `Note: ${input.storeNote.trim()}`);
+  }
+
+  lines.push(
+    "",
+    "Hi, I would like to order this product. Please confirm availability and share payment details."
+  );
+
+  return lines.join("\n");
+}
+
+export function buildDirectWhatsAppProductUrl(
+  storeNumberDigits: string,
+  input: DirectWhatsAppProductInput
+): string {
+  return buildWhatsAppOrderUrl(
+    storeNumberDigits,
+    buildDirectWhatsAppProductMessage(input)
+  );
 }
 
 export function buildWhatsAppOrderUrl(

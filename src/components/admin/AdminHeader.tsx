@@ -119,7 +119,7 @@ export function AdminHeader({
             type="button"
             onClick={() => setConfirmSignOut(true)}
             aria-label="Sign out of Admin Console"
-            className="inline-flex items-center gap-1.5 rounded-[5px] border border-border-strong/70 bg-background px-3 py-1.5 text-xs font-medium text-foreground/85 hover:border-[#8A2C2C] hover:text-[#8A2C2C] transition-colors cursor-pointer"
+            className="hidden lg:inline-flex items-center gap-1.5 rounded-[5px] border border-border-strong/70 bg-background px-3 py-1.5 text-xs font-medium text-foreground/85 hover:border-[#8A2C2C] hover:text-[#8A2C2C] transition-colors cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign Out</span>
