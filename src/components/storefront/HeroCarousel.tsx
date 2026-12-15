@@ -132,7 +132,8 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
                     {hasMobileContent && (
                       <div className="sm:hidden relative z-10 px-5 py-10 max-w-[72%]">
                         {hasMobileTitle &&
-                          (slideIdx === 0 ? (
+                          (slideIdx === 0 &&
+                          (!hasDesktopContent || desktopTitle.length === 0) ? (
                             <h1 className="font-serif text-[30px] leading-[1.12] font-normal tracking-[-0.01em] text-foreground">
                               {renderLines(slide.mobileTitleLines!)}
                             </h1>

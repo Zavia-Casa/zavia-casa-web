@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
+import { buildPageMetadata } from "@/lib/seo";
 import {
   getAboutPageConfig,
   getPromoBannersConfig,
@@ -11,11 +12,12 @@ import {
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import { AboutPageSkeleton } from "@/components/ui/Skeleton";
 
-export const metadata: Metadata = {
-  title: "About",
+export const metadata: Metadata = buildPageMetadata({
+  title: "About Us",
   description:
-    "The story, craftsmanship, and warm-neutral philosophy behind Zavia Casa.",
-};
+    "Discover the story, craftsmanship, and warm-neutral design philosophy behind Zavia Casa.",
+  path: "/about",
+});
 
 async function AboutContent() {
   const [about, promoBanners] = await Promise.all([

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProductDetailSkeleton } from "@/components/ui/Skeleton";
+import { getSiteUrl } from "@/lib/env";
+import { buildPageMetadata } from "@/lib/seo";
 import {
   getActiveProductBySlug,
   getRelatedProductsByCategory,
@@ -23,25 +25,30 @@ export async function generateMetadata({
   const product = await getActiveProductBySlug(slug);
 
   if (!product) {
-    return { title: "Product Not Found" };
+    return {
+      title: "Product Not Found",
+      robots: { index: false, follow: false },
+    };
   }
 
   const image = optimizeCloudinaryUrl(product.images[0]?.cloudinary_url, 1200);
+  const description =
+    product.description?.trim() ||
+    `Shop ${product.name} at Zavia Casa. Crafted in warm neutrals and breathable fabrics.`;
 
-  return {
+  return buildPageMetadata({
     title: product.name,
-    description: product.description,
-    alternates: {
-      canonical: `/products/${product.slug}`,
-    },
-    openGraph: {
-      type: "website",
-      title: product.name,
-      description: product.description,
-      url: `/products/${product.slug}`,
-      images: image ? [{ url: image, alt: product.name }] : undefined,
-    },
-  };
+    description,
+    path: `/products/${product.slug}`,
+    image: image
+      ? {
+          url: image,
+          alt: product.images[0]?.alt_text || product.name,
+          width: 1200,
+          height: 1500,
+        }
+      : null,
+  });
 }
 
 async function ProductDetailContent({
@@ -66,9 +73,7 @@ async function ProductDetailContent({
   const inStock = product.variants.some(
     (v) => v.is_active && v.stock_quantity > 0
   );
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "https://zaviacasa.com";
+  const siteUrl = getSiteUrl();
 
   const productJsonLd = {
     "@context": "https://schema.org",

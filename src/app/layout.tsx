@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
+import { getSiteUrl } from "@/lib/env";
 import "./globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -16,14 +17,11 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-  "https://zaviacasa.com";
+const siteUrl = getSiteUrl();
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export const metadata: Metadata = {
@@ -36,14 +34,18 @@ export const metadata: Metadata = {
     "Minimalist, refined fashion and intimates crafted in warm neutrals and timeless silhouettes.",
   openGraph: {
     type: "website",
+    locale: "en_IN",
     siteName: "ZAVIA CASA",
     title: "ZAVIA CASA — Fashion & Intimates",
     description:
       "Minimalist, refined fashion and intimates crafted in warm neutrals and timeless silhouettes.",
     url: siteUrl,
   },
-  alternates: {
-    canonical: "/",
+  twitter: {
+    card: "summary",
+    title: "ZAVIA CASA — Fashion & Intimates",
+    description:
+      "Minimalist, refined fashion and intimates crafted in warm neutrals and timeless silhouettes.",
   },
 };
 
