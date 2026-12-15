@@ -44,11 +44,13 @@ export interface AdminOrdersData {
     order_status: OrderStatus;
     courier_name: string | null;
     tracking_id: string | null;
+    items?: { name: string; quantity: number }[];
   }[];
   total: number;
   page: number;
   pageSize: number;
   hasMore: boolean;
+  statusCounts?: Record<string, number>;
   filters: {
     q: string;
     status: string;
@@ -206,6 +208,13 @@ export interface AdminSettingsData {
   whatsappNumber: string;
   whatsappEnabled: boolean;
   whatsappStoreNote: string;
+  businessDetails: {
+    address: string;
+    phone: string;
+    email: string;
+    hours: string;
+    mapUrl: string;
+  };
   outboxRows: {
     id: string;
     recipient_email: string;

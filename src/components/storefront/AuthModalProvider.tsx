@@ -45,6 +45,10 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   const syncAuthState = useCallback(() => {
+    if (typeof document !== "undefined" && !document.cookie.includes("sb-")) {
+      setIsAuthenticated(false);
+      return;
+    }
     try {
       const supabase = createClient();
       supabase.auth
@@ -178,7 +182,10 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
 
                 <LoginForm
                   redirectTo={redirectTo}
-                  onSuccess={closeAuthModal}
+                  onSuccess={() => {
+                    setIsAuthenticated(true);
+                    closeAuthModal();
+                  }}
                   onForgotPasswordClick={() => setMode("forgot")}
                 />
 

@@ -5,8 +5,8 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 const INTRO_STORAGE_KEY = "zc_intro_shown_v1";
-const FADE_START_MS = 1650;
-const REMOVE_MS = 2250;
+const FADE_START_MS = 450;
+const REMOVE_MS = 750;
 
 function markIntroSeen() {
   try {
@@ -54,7 +54,7 @@ export function PreIntroSplash() {
     window.setTimeout(() => {
       document.documentElement.classList.add("zc-intro-done");
       setPhase("hidden");
-    }, 400);
+    }, 200);
   }
 
   useEffect(() => {
