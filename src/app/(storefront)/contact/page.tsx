@@ -9,6 +9,8 @@ import {
   Phone,
   Truck,
 } from "lucide-react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildBreadcrumbListSchema } from "@/lib/schema";
 import { buildPageMetadata } from "@/lib/seo";
 import { ContactForm } from "@/components/storefront/ContactForm";
 import { ContentSkeleton } from "@/components/ui/Skeleton";
@@ -235,6 +237,12 @@ async function ContactContent() {
 export default function ContactPage() {
   return (
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:py-12">
+      <JsonLd
+        data={buildBreadcrumbListSchema([
+          { name: "Home", path: "/" },
+          { name: "Contact Us", path: "/contact" },
+        ])}
+      />
       <Suspense fallback={<ContentSkeleton label="Loading contact page" />}>
         <ContactContent />
       </Suspense>

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildBreadcrumbListSchema } from "@/lib/schema";
 import { buildPageMetadata } from "@/lib/seo";
 import {
   ArrowRight,
@@ -95,6 +97,12 @@ const POLICY_SECTIONS = [
 export default function PrivacyPolicyPage() {
   return (
     <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <JsonLd
+        data={buildBreadcrumbListSchema([
+          { name: "Home", path: "/" },
+          { name: "Privacy Policy", path: "/privacy-policy" },
+        ])}
+      />
       {/* Page Header */}
       <div className="pb-6">
         <p className="text-[11px] uppercase tracking-[0.2em] text-muted">

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildBreadcrumbListSchema } from "@/lib/schema";
 import { buildPageMetadata } from "@/lib/seo";
 import { ShopCatalogSkeleton } from "@/components/ui/Skeleton";
 import {
@@ -44,6 +46,12 @@ async function ShopCatalogLoader() {
 export default function ShopPage() {
   return (
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+      <JsonLd
+        data={buildBreadcrumbListSchema([
+          { name: "Home", path: "/" },
+          { name: "Shop", path: "/shop" },
+        ])}
+      />
       <Suspense fallback={<ShopCatalogSkeleton />}>
         <ShopCatalogLoader />
       </Suspense>
