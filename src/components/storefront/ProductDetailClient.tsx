@@ -13,6 +13,7 @@ import {
   Truck,
 } from "lucide-react";
 import type { CatalogProduct } from "@/lib/catalog";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import { useCart } from "@/components/storefront/CartProvider";
 import { buildDirectWhatsAppProductUrl } from "@/lib/whatsapp";
 import { cn, formatMoney } from "@/lib/utils";
@@ -249,7 +250,10 @@ export function ProductDetailClient({
                 aria-label={`View image ${idx + 1} of ${product.name}`}
               >
                 <Image
-                  src={img.cloudinary_url}
+                  src={
+                    optimizeCloudinaryUrl(img.cloudinary_url, 200) ??
+                    img.cloudinary_url
+                  }
                   alt={img.alt_text || product.name}
                   fill
                   sizes="100px"
@@ -263,10 +267,14 @@ export function ProductDetailClient({
         <div className="relative flex-1 aspect-[4/4.6] w-full overflow-hidden rounded-[12px] bg-ivory ring-1 ring-taupe/25">
           {activeImage ? (
             <Image
-              src={activeImage.cloudinary_url}
+              src={
+                optimizeCloudinaryUrl(activeImage.cloudinary_url, 1200) ??
+                activeImage.cloudinary_url
+              }
               alt={activeImage.alt_text || product.name}
               fill
               priority
+              fetchPriority="high"
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover object-top"
             />

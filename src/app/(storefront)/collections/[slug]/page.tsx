@@ -83,9 +83,14 @@ async function CollectionContent({
         {collection.image_url && (
           <div className="absolute inset-0">
             <Image
-              src={collection.image_url}
+              src={
+                optimizeCloudinaryUrl(collection.image_url, 1200) ??
+                collection.image_url
+              }
               alt={collection.name}
               fill
+              priority
+              fetchPriority="high"
               sizes="(max-width: 768px) 100vw, 1320px"
               className="object-cover object-right"
             />

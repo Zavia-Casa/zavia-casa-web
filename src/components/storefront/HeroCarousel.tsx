@@ -99,6 +99,7 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
                         }
                         fill
                         priority={slideIdx === 0}
+                        fetchPriority={slideIdx === 0 ? "high" : "auto"}
                         sizes="100vw"
                         className={cn(
                           "object-cover object-center",
@@ -116,6 +117,7 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
                         }
                         fill
                         priority={slideIdx === 0}
+                        fetchPriority={slideIdx === 0 ? "high" : "auto"}
                         sizes="(max-width: 768px) 100vw, 1320px"
                         className={cn(
                           "object-cover object-[72%_20%] sm:object-right-top",

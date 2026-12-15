@@ -8,6 +8,7 @@ import { buildPageMetadata } from "@/lib/seo";
 import { CollectionsSkeleton } from "@/components/ui/Skeleton";
 import { ArrowRight } from "lucide-react";
 import { getActiveCollections } from "@/lib/catalog";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Collections",
@@ -43,7 +44,10 @@ async function CollectionsList() {
           <div className="relative aspect-[16/10] w-full overflow-hidden bg-ivory">
             {collection.image_url ? (
               <Image
-                src={collection.image_url}
+                src={
+                  optimizeCloudinaryUrl(collection.image_url, 1200) ??
+                  collection.image_url
+                }
                 alt={collection.name}
                 fill
                 sizes="(max-width: 768px) 100vw, 640px"
