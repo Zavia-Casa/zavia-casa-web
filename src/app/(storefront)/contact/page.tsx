@@ -9,6 +9,7 @@ import {
   Phone,
   Truck,
 } from "lucide-react";
+import { buildPageMetadata } from "@/lib/seo";
 import { ContactForm } from "@/components/storefront/ContactForm";
 import { ContentSkeleton } from "@/components/ui/Skeleton";
 import {
@@ -23,11 +24,12 @@ import {
 } from "@/lib/whatsapp";
 import { getWhatsAppConfig } from "@/lib/whatsapp-server";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Contact Us",
   description:
-    "Get in touch with Zavia Casa for product inquiries, shipping info, and direct WhatsApp support.",
-};
+    "Get in touch with Zavia Casa for product inquiries, shipping information, and direct WhatsApp customer support.",
+  path: "/contact",
+});
 
 async function ContactContent() {
   const [contact, shippingConfig, footerConfig, whatsappConfig] =
