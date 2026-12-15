@@ -8,6 +8,10 @@ import { ProductGrid } from "@/components/storefront/ProductGrid";
 export const metadata: Metadata = {
   title: "Search",
   description: "Search Zavia Casa products by name, category, or fabric.",
+  robots: {
+    index: false,
+    follow: true,
+  },
 };
 
 async function SearchResults({

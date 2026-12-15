@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buildPageMetadata } from "@/lib/seo";
 import {
   ArrowRight,
   Cookie,
@@ -10,11 +11,12 @@ import {
   UserCheck,
 } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Privacy Policy",
   description:
-    "How Zavia Casa collects, uses, and protects your personal information.",
-};
+    "Read how Zavia Casa collects, uses, and protects your personal information when you shop with us.",
+  path: "/privacy-policy",
+});
 
 const POLICY_SECTIONS = [
   {

@@ -2,15 +2,17 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { buildPageMetadata } from "@/lib/seo";
 import { CollectionsSkeleton } from "@/components/ui/Skeleton";
 import { ArrowRight } from "lucide-react";
 import { getActiveCollections } from "@/lib/catalog";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Collections",
   description:
     "Explore curated seasonal edits and signature capsule collections from Zavia Casa.",
-};
+  path: "/collections",
+});
 
 async function CollectionsList() {
   const collections = await getActiveCollections();

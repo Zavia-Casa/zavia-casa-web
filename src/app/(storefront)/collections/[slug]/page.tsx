@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
+import { buildPageMetadata } from "@/lib/seo";
 import { CollectionDetailSkeleton } from "@/components/ui/Skeleton";
 import { ArrowLeft } from "lucide-react";
 import { getCollectionBySlug, queryActiveProducts } from "@/lib/catalog";
@@ -17,10 +19,31 @@ export async function generateMetadata({
 }: CollectionPageProps): Promise<Metadata> {
   const { slug } = await params;
   const collection = await getCollectionBySlug(slug);
-  return {
-    title: collection ? collection.name : "Collection",
-    description: collection?.description ?? undefined,
-  };
+  if (!collection) {
+    return {
+      title: "Collection Not Found",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const image = optimizeCloudinaryUrl(collection.image_url, 1200);
+  const description =
+    collection.description?.trim() ||
+    `Explore the ${collection.name} collection from Zavia Casa.`;
+
+  return buildPageMetadata({
+    title: collection.name,
+    description,
+    path: `/collections/${collection.slug}`,
+    image: image
+      ? {
+          url: image,
+          alt: collection.name,
+          width: 1200,
+          height: 750,
+        }
+      : null,
+  });
 }
 
 async function CollectionContent({

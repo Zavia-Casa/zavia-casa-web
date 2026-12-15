@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { buildPageMetadata } from "@/lib/seo";
 import { ShopCatalogSkeleton } from "@/components/ui/Skeleton";
 import {
   getActiveCategories,
@@ -10,11 +11,12 @@ import {
 } from "@/lib/catalog";
 import { ShopCatalogClient } from "@/components/storefront/ShopCatalogClient";
 
-export const metadata: Metadata = {
-  title: "Shop All",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Shop All Women's Fashion & Intimates",
   description:
-    "Explore Zavia Casa hijabs, innerwear, nightwear, tops, co-ord sets, and accessories.",
-};
+    "Browse Zavia Casa hijabs, shawls, innerwear, nightwear, tops, tunics, and co-ord sets crafted in breathable fabrics and warm neutrals.",
+  path: "/shop",
+});
 
 async function ShopCatalogLoader() {
   const [categories, availableSizes, products, promoBanners, heroBanners] =
