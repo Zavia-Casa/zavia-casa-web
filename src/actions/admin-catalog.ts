@@ -24,6 +24,7 @@ import {
   MAX_PRODUCT_IMAGES,
   MAX_VARIANT_IMAGES,
 } from "@/lib/admin/product-utils";
+import { deleteCloudinaryImagesByUrls } from "@/lib/cloudinary";
 import type { ActionResult } from "@/types";
 
 const categorySchema = z.object({
@@ -138,10 +139,20 @@ export async function safeDeleteProductAction(
       );
     }
 
+    const { data: existingProductImages } = await admin
+      .from("product_images")
+      .select("cloudinary_url")
+      .eq("product_id", cleanId);
+
     const { error } = await admin.from("products").delete().eq("id", cleanId);
     if (error) {
       throw new NotFoundError("Product not found or unable to delete.");
     }
+
+    const urlsToDelete = (existingProductImages ?? [])
+      .map((row) => row.cloudinary_url)
+      .filter((u): u is string => typeof u === "string" && u.length > 0);
+    await deleteCloudinaryImagesByUrls(urlsToDelete);
 
     updateTag("catalog");
     revalidatePath("/admin/products");
@@ -259,6 +270,22 @@ export async function saveAdminProductAction(
           compareAtPricePaise: [
             "Compare-at price must be greater than or equal to the selling price.",
           ],
+        }
+      );
+    }
+
+    // Enforce maximum 5 unique images per product across general + variant images
+    const incomingUniqueImageUrls = new Set<string>([
+      ...parsed.images.map((img) => img.cloudinaryUrl.trim()),
+      ...parsed.variants.flatMap((v) =>
+        v.images.map((img) => img.cloudinaryUrl.trim())
+      ),
+    ]);
+    if (incomingUniqueImageUrls.size > MAX_PRODUCT_IMAGES) {
+      throw new ValidationError(
+        `Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`,
+        {
+          images: [`Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`],
         }
       );
     }
@@ -442,6 +469,17 @@ export async function saveAdminProductAction(
       savedProductId = insertedProd.id;
     }
 
+    let previousImageUrls: string[] = [];
+    if (parsed.id) {
+      const { data: prevImgs } = await admin
+        .from("product_images")
+        .select("cloudinary_url")
+        .eq("product_id", savedProductId);
+      previousImageUrls = (prevImgs ?? [])
+        .map((r) => r.cloudinary_url)
+        .filter((u): u is string => typeof u === "string" && u.length > 0);
+    }
+
     // 3. Sync general product images (variant_id IS NULL) + product features in parallel
     await Promise.all([
       admin
@@ -620,6 +658,13 @@ export async function saveAdminProductAction(
           }))
         );
       }
+    }
+
+    const removedImageUrls = previousImageUrls.filter(
+      (url) => !incomingUniqueImageUrls.has(url.trim())
+    );
+    if (removedImageUrls.length > 0) {
+      await deleteCloudinaryImagesByUrls(removedImageUrls);
     }
 
     updateTag("catalog");

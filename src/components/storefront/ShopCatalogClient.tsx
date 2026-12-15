@@ -1,14 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import type {
   CatalogCategory,
   CatalogProduct,
   ProductSortOption,
 } from "@/lib/catalog";
-import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ShopMobileFilterDrawer } from "@/components/storefront/ShopMobileFilterDrawer";
 import { cn } from "@/lib/utils";
@@ -71,7 +69,6 @@ export function ShopCatalogClient({
   categories,
   availableSizes,
   products,
-  defaultBannerImageUrl,
 }: ShopCatalogClientProps) {
   const searchParams = useSearchParams();
   const searchKey = searchParams.toString();
@@ -248,11 +245,6 @@ export function ShopCatalogClient({
     const start = (safePage - 1) * PAGE_SIZE;
     return filteredProducts.slice(start, start + PAGE_SIZE);
   }, [filteredProducts, safePage]);
-
-  const bannerImageUrl = optimizeCloudinaryUrl(
-    activeCategoryObj?.image_url ?? defaultBannerImageUrl,
-    1600
-  );
 
   const hasActiveFilters =
     activeCategory !== "all" ||
@@ -449,42 +441,29 @@ export function ShopCatalogClient({
 
   return (
     <>
-      {/* Top Banner with All Products Content & Background Image */}
-      <section className="relative overflow-hidden rounded-[8px] border border-border bg-[#EFE7DD] min-h-[190px] sm:min-h-[240px] flex items-center mb-7 sm:mb-9">
-        {bannerImageUrl && (
-          <div className="absolute inset-0">
-            <Image
-              src={bannerImageUrl}
-              alt={activeCategoryObj?.name || "All Products"}
-              fill
-              priority
-              sizes="(max-width: 768px) 100vw, 1320px"
-              className="object-cover object-right"
-            />
-            <div
-              className="absolute inset-0 bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/92 via-50% to-transparent"
-              aria-hidden="true"
-            />
-          </div>
-        )}
-
-        <div className="relative z-10 px-6 py-8 sm:px-10 lg:px-12 max-w-xl">
+      {/* Left-Aligned Editorial Header (No Background) */}
+      <div className="pb-6">
+        <div className="flex flex-wrap items-center gap-2.5">
           <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
             Zavia Casa Store
           </p>
-          <h1 className="mt-1.5 font-serif text-3xl sm:text-4xl lg:text-[42px] leading-[1.12] font-normal text-foreground">
-            {activeCategoryObj
-              ? activeCategoryObj.name
-              : featuredOnly
-                ? "Featured Pieces"
-                : "All Products"}
-          </h1>
-          <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-foreground/80">
-            {activeCategoryObj?.description ||
-              "Thoughtfully designed essentials in warm neutrals, breathable fabrics, and timeless silhouettes."}
-          </p>
+          <span className="h-1 w-1 rounded-full bg-taupe" aria-hidden="true" />
+          <span className="text-[11px] font-medium text-chocolate">
+            {filteredProducts.length}{" "}
+            {filteredProducts.length === 1 ? "Piece" : "Pieces"}
+          </span>
         </div>
-      </section>
+
+        <h1 className="mt-1.5 font-serif text-3xl sm:text-4xl font-normal text-foreground">
+          {activeCategoryObj
+            ? activeCategoryObj.name
+            : featuredOnly
+              ? "Featured Pieces"
+              : "All Products"}
+        </h1>
+
+        <div className="mt-5 h-px w-full bg-sand" />
+      </div>
 
       {/* Main Content: Left Sticky Filter Sidebar + Right 4-Column Product Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
@@ -494,7 +473,7 @@ export function ShopCatalogClient({
         </ShopMobileFilterDrawer>
 
         {/* Desktop Left Sidebar Filter */}
-        <aside className="hidden lg:block lg:col-span-3 rounded-[8px] border border-border bg-ivory p-5 lg:sticky lg:top-24">
+        <aside className="hidden lg:block lg:col-span-3 rounded-[8px] border border-border bg-ivory p-5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
           {filterPanelContent}
         </aside>
 

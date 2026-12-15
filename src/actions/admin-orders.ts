@@ -5,7 +5,8 @@ import { z } from "zod";
 import { requireAdminUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
-  COURIER_PARTNERS,
+  FIXED_COURIER_PARTNER,
+  FIXED_TRACKING_URL,
   isValidOrderStatusTransition,
   type AdminOrderStatus,
 } from "@/lib/admin/order-rules";
@@ -39,46 +40,19 @@ const updateOrderStatusSchema = z
       "cancelled",
       "refunded",
     ]),
-    courierName: z.enum(COURIER_PARTNERS).optional(),
+    courierName: sanitizedString(2, 80).optional(),
     trackingId: z.string().trim().max(100).optional(),
     trackingUrl: z.string().trim().max(500).optional(),
     note: z.string().trim().max(300).optional(),
   })
   .superRefine((val, ctx) => {
     if (val.toStatus === "shipped") {
-      if (!val.courierName) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Courier partner is required when marking an order as shipped.",
-          path: ["courierName"],
-        });
-      }
       if (!val.trackingId || val.trackingId.length < 4) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "A valid tracking ID (min 4 characters) is required.",
           path: ["trackingId"],
         });
-      }
-      if (!val.trackingUrl) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "A valid tracking URL is required.",
-          path: ["trackingUrl"],
-        });
-      } else {
-        try {
-          const parsedUrl = new URL(val.trackingUrl);
-          if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
-            throw new Error("Invalid protocol");
-          }
-        } catch {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "Tracking URL must be a valid http/https URL.",
-            path: ["trackingUrl"],
-          });
-        }
       }
     }
   });
@@ -140,7 +114,7 @@ export async function updateOrderStatusAction(input: {
 
       nextCourier =
         parsed.toStatus === "shipped"
-          ? (parsed.courierName ?? null)
+          ? FIXED_COURIER_PARTNER
           : order.courier_name;
       nextTrackingId =
         parsed.toStatus === "shipped"
@@ -148,7 +122,7 @@ export async function updateOrderStatusAction(input: {
           : order.tracking_id;
       nextTrackingUrl =
         parsed.toStatus === "shipped"
-          ? (parsed.trackingUrl ?? null)
+          ? FIXED_TRACKING_URL
           : order.tracking_url;
 
       const { error: updateErr } = await admin

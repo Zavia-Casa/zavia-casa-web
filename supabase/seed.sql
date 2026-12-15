@@ -670,36 +670,14 @@ VALUES
         "tiktok": null,
         "youtube": null
       },
-      "columns": [
-        {
-          "title": "Customer Care",
-          "links": [
-            { "label": "Track Order", "href": "/orders/track" },
-            { "label": "Returns & Exchanges", "href": "/contact#returns" },
-            { "label": "Shipping Info", "href": "/contact#shipping" },
-            { "label": "Size Guide", "href": "/contact#size-guide" },
-            { "label": "FAQ", "href": "/contact#faq" },
-            { "label": "Contact Us", "href": "/contact" }
-          ]
-        },
-        {
-          "title": "About",
-          "links": [
-            { "label": "Our Story", "href": "/about" },
-            { "label": "Sustainability", "href": "/about#sustainability" },
-            { "label": "Careers", "href": "/about#careers" },
-            { "label": "Press", "href": "/about#press" }
-          ]
-        },
-        {
-          "title": "Legal",
-          "links": [
-            { "label": "Terms & Conditions", "href": "/contact#terms" },
-            { "label": "Privacy Policy", "href": "/contact#privacy" },
-            { "label": "Cookie Policy", "href": "/contact#cookies" }
-          ]
-        }
-      ]
+      "business_details": {
+        "address": "",
+        "phone": "",
+        "email": "",
+        "hours": "",
+        "map_url": ""
+      },
+      "columns": []
     }'::jsonb
   ),
   (
@@ -735,25 +713,9 @@ VALUES
     'contact_page',
     '{
       "eyebrow": "Customer Care",
-      "headline": "Contact & Help Center",
-      "subtitle": "We are here to help with sizing guidance, order tracking, and returns.",
-      "cards": [
-        {
-          "id": "track-order",
-          "title": "Track Order",
-          "body": "Order tracking links are emailed automatically once your parcel ships. You can also check your order status anytime on our Order Tracking page."
-        },
-        {
-          "id": "returns",
-          "title": "Returns & Exchanges",
-          "body": "Easy 30-day returns on unworn items with original tags attached. Intimates must remain sealed for hygiene."
-        },
-        {
-          "id": "faq",
-          "title": "Size Guide & Legal",
-          "body": "Detailed garment measurements are listed on each product page. Contact our team for personalized fit recommendations or legal inquiries."
-        }
-      ]
+      "headline": "Contact Us",
+      "subtitle": "We are here to help with product inquiries, shipping details, and direct customer support.",
+      "cards": []
     }'::jsonb
   )
 ON CONFLICT (key) DO UPDATE SET

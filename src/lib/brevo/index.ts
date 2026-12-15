@@ -84,6 +84,39 @@ export function buildOrderStatusEmailTemplate(payload: OrderEmailPayload): {
   return { subject: headline, htmlContent };
 }
 
+export function buildPasswordResetOtpEmailTemplate(params: {
+  recipientName?: string;
+  otp: string;
+}): {
+  subject: string;
+  htmlContent: string;
+} {
+  const name = escapeHtml(params.recipientName?.trim() || "Customer");
+  const otp = escapeHtml(params.otp.trim());
+
+  const subject = "Your Zavia Casa Password Reset OTP";
+  const htmlContent = `
+    <div style="font-family:Georgia,serif;background:#f8f4ee;padding:24px;color:#241710;">
+      <div style="max-width:560px;margin:0 auto;background:#fbf9f6;border:1px solid #e5ddd2;border-radius:8px;padding:28px;">
+        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#7a6658;">ZAVIA CASA — Password Recovery</p>
+        <h1 style="margin:10px 0 16px 0;font-size:24px;font-weight:normal;">Verify Your Identity</h1>
+        <p style="font-family:sans-serif;font-size:14px;line-height:1.6;">Hello ${name},</p>
+        <p style="font-family:sans-serif;font-size:14px;line-height:1.6;">
+          Use the following one-time verification code to reset your Zavia Casa account password:
+        </p>
+        <div style="margin:20px 0;padding:16px;background:#f3ede5;border:1px solid #e5ddd2;border-radius:6px;text-align:center;">
+          <span style="font-family:monospace;font-size:28px;font-weight:bold;letter-spacing:6px;color:#2e2018;">${otp}</span>
+        </div>
+        <p style="font-family:sans-serif;font-size:12px;color:#7a6658;line-height:1.6;">
+          Enter this code on the Forgot Password screen to set a new password. If you did not request a password reset, you can safely ignore this email.
+        </p>
+      </div>
+    </div>
+  `;
+
+  return { subject, htmlContent };
+}
+
 export async function sendBrevoTransactionalEmail(params: {
   toEmail: string;
   toName: string;

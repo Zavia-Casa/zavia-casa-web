@@ -105,7 +105,7 @@ export function OrderPaymentForm({
               e.target.value as "pending" | "paid" | "failed" | "refunded"
             )
           }
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
+          className="w-full rounded-[5px] border border-border-strong/70 bg-white px-3 py-2 text-xs text-foreground"
         >
           <option value="pending">Pending</option>
           <option value="paid">Paid</option>
@@ -125,7 +125,7 @@ export function OrderPaymentForm({
           value={paymentReference}
           onChange={(e) => setPaymentReference(e.target.value)}
           placeholder="e.g. UPI UTR / GPay Ref / COD"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
+          className="w-full rounded-[5px] border border-border-strong/70 bg-white px-3 py-2 text-xs text-foreground"
         />
       </div>
 
@@ -158,7 +158,7 @@ export function OrderPaymentForm({
         type="button"
         disabled={isPending}
         onClick={() => submitUpdate(paymentStatus, confirmPendingOrder)}
-        className="w-full rounded-[5px] border border-border-strong bg-background py-2 text-xs font-medium text-foreground hover:border-chocolate transition-colors disabled:opacity-60"
+        className="w-full rounded-[5px] border border-border-strong bg-white py-2.5 text-xs font-medium text-foreground hover:border-chocolate hover:bg-ivory transition-colors disabled:opacity-60 cursor-pointer"
       >
         {isPending ? "Saving..." : "Update Payment Status"}
       </button>

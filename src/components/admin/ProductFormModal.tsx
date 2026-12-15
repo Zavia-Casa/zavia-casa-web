@@ -80,6 +80,8 @@ export interface AdminProductRecord {
   variants: AdminProductVariantRow[];
 }
 
+const DEFAULT_IN_STOCK_QTY = 100;
+
 type ProductTypeMode = "single" | "variants";
 
 interface FeatureDraft {
@@ -237,7 +239,11 @@ function ProductFormModalContent({
   const existingSingleVariant =
     product && product.variants.length > 0 ? product.variants[0] : null;
   const [simpleStock, setSimpleStock] = useState(
-    existingSingleVariant ? String(existingSingleVariant.stock_quantity) : ""
+    existingSingleVariant
+      ? existingSingleVariant.stock_quantity > 0
+        ? String(existingSingleVariant.stock_quantity)
+        : "0"
+      : String(DEFAULT_IN_STOCK_QTY)
   );
   const [simpleSku, setSimpleSku] = useState(existingSingleVariant?.sku ?? "");
   const [simpleSkuManuallyEdited, setSimpleSkuManuallyEdited] = useState(
@@ -425,12 +431,12 @@ function ProductFormModalContent({
     return map;
   }, [availableColors]);
 
-  const totalVariantStock = useMemo(() => {
-    return variants.reduce((sum, v) => {
-      if (!v.isActive) return sum;
+  const inStockVariantCount = useMemo(() => {
+    return variants.filter((v) => {
+      if (!v.isActive) return false;
       const qty = Number.parseInt(v.stock || "0", 10);
-      return sum + (Number.isFinite(qty) && qty > 0 ? qty : 0);
-    }, 0);
+      return Number.isFinite(qty) && qty > 0;
+    }).length;
   }, [variants]);
 
   const anyUploading = useMemo(() => {
@@ -483,7 +489,7 @@ function ProductFormModalContent({
               skuManuallyEdited: false,
               originalPriceInr: sharedOriginalPrice ?? defaultOriginalPrice,
               salePriceInr: sharedSalePrice ?? defaultSalePrice,
-              stock: "",
+              stock: String(DEFAULT_IN_STOCK_QTY),
               isActive: true,
             });
           }
@@ -1000,7 +1006,7 @@ function ProductFormModalContent({
                     Single Product
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted">
-                    One price, stock quantity, and product image gallery.
+                    One price, stock availability, and product image gallery.
                   </p>
                 </div>
               </button>
@@ -1235,22 +1241,48 @@ function ProductFormModalContent({
                 </div>
 
                 <div>
+                  <span className="block text-xs font-medium mb-1">
+                    Stock Availability
+                  </span>
                   <label
                     htmlFor="pf-stock"
-                    className="block text-xs font-medium mb-1"
+                    className="flex w-full items-center justify-between rounded-[5px] border border-border-strong/70 bg-cream-light px-3 py-2 text-xs cursor-pointer select-none"
                   >
-                    Stock Quantity *
+                    <span className="inline-flex items-center gap-2">
+                      <input
+                        id="pf-stock"
+                        type="checkbox"
+                        checked={Number.parseInt(simpleStock || "0", 10) > 0}
+                        onChange={(e) =>
+                          setSimpleStock(
+                            e.target.checked
+                              ? existingSingleVariant &&
+                                existingSingleVariant.stock_quantity > 0
+                                ? String(existingSingleVariant.stock_quantity)
+                                : String(DEFAULT_IN_STOCK_QTY)
+                              : "0"
+                          )
+                        }
+                        className="h-4 w-4 accent-chocolate rounded"
+                      />
+                      <span className="font-medium text-foreground">
+                        {Number.parseInt(simpleStock || "0", 10) > 0
+                          ? "In Stock"
+                          : "Out of Stock"}
+                      </span>
+                    </span>
+                    <span
+                      className={
+                        Number.parseInt(simpleStock || "0", 10) > 0
+                          ? "text-[11px] font-medium text-[#1B6B46]"
+                          : "text-[11px] font-medium text-[#8A2C2C]"
+                      }
+                    >
+                      {Number.parseInt(simpleStock || "0", 10) > 0
+                        ? "Available"
+                        : "Unavailable"}
+                    </span>
                   </label>
-                  <input
-                    id="pf-stock"
-                    type="number"
-                    min={0}
-                    required
-                    value={simpleStock}
-                    onChange={(e) => setSimpleStock(e.target.value)}
-                    placeholder="Enter stock quantity"
-                    className="w-full rounded-[5px] border border-border-strong/70 bg-cream-light px-3 py-2 text-xs"
-                  />
                 </div>
 
                 <div>
@@ -1286,7 +1318,7 @@ function ProductFormModalContent({
                 folder="products"
                 maxImages={MAX_PRODUCT_IMAGES}
                 title="Product Images"
-                subtitle="Upload up to 5 images to Supabase Storage (JPEG, PNG, WebP • Max 5 MB). Drag to reorder or star to set primary."
+                subtitle="Upload up to 5 images to Cloudinary (auto-compressed to crisp WebP • Max 1 MB each). Drag to reorder or star to set primary."
                 error={fieldErrors.images?.[0]}
               />
             </section>
@@ -1306,11 +1338,11 @@ function ProductFormModalContent({
                   </p>
                 </div>
                 <div className="rounded-full border border-border bg-ivory px-3 py-1 text-xs font-medium text-foreground">
-                  Total Stock:{" "}
+                  In Stock:{" "}
                   <span className="text-chocolate font-semibold">
-                    {totalVariantStock}
+                    {inStockVariantCount}
                   </span>{" "}
-                  {totalVariantStock === 1 ? "unit" : "units"}
+                  / {variants.length} variants
                 </div>
               </div>
 
@@ -1499,23 +1531,46 @@ function ProductFormModalContent({
                       {effectiveColor && (
                         <>
                           {/* Color-Wise Multiple Image Upload (Shared Across All Sizes of This Color) */}
-                          <div className="rounded-[8px] border border-border bg-cream-light p-4">
-                            <ProductMediaManager
-                              items={
-                                colorImagesByColor[colorKey(effectiveColor)] ??
-                                []
-                              }
-                              onChange={(updater) =>
-                                updateColorMedia(effectiveColor, updater)
-                              }
-                              productName={`${name || "Product"} ${effectiveColor}`}
-                              folder="variants"
-                              maxImages={MAX_VARIANT_IMAGES}
-                              title={`${effectiveColor} Images`}
-                              subtitle={`Upload up to ${MAX_VARIANT_IMAGES} images for ${effectiveColor}. Applied to all sizes of this color.`}
-                              compact
-                            />
-                          </div>
+                          {(() => {
+                            const cKey = colorKey(effectiveColor);
+                            const colorItems = colorImagesByColor[cKey] ?? [];
+                            const totalVariantImages = selectedColors.reduce(
+                              (sum, c) =>
+                                sum +
+                                (colorImagesByColor[colorKey(c)]?.length ?? 0),
+                              0
+                            );
+                            const allowedForColor = Math.max(
+                              colorItems.length,
+                              MAX_PRODUCT_IMAGES -
+                                (totalVariantImages - colorItems.length)
+                            );
+                            return (
+                              <div className="rounded-[8px] border border-border bg-cream-light p-4 space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-xs font-medium text-foreground">
+                                    {effectiveColor} Images
+                                  </span>
+                                  <span className="rounded-full border border-border bg-ivory px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                                    {totalVariantImages} / {MAX_PRODUCT_IMAGES}{" "}
+                                    images per product
+                                  </span>
+                                </div>
+                                <ProductMediaManager
+                                  items={colorItems}
+                                  onChange={(updater) =>
+                                    updateColorMedia(effectiveColor, updater)
+                                  }
+                                  productName={`${name || "Product"} ${effectiveColor}`}
+                                  folder="variants"
+                                  maxImages={allowedForColor}
+                                  title={`${effectiveColor} Images`}
+                                  subtitle={`Up to ${MAX_PRODUCT_IMAGES} images total per product.`}
+                                  compact
+                                />
+                              </div>
+                            );
+                          })()}
 
                           {/* Color-Wise Pricing Mode Toggle */}
                           {(() => {
@@ -1760,22 +1815,38 @@ function ProductFormModalContent({
                                 )}
 
                                 <div>
-                                  <label className="block text-[11px] font-medium mb-1">
-                                    Stock Quantity *
+                                  <span className="block text-[11px] font-medium mb-1">
+                                    Stock Availability
+                                  </span>
+                                  <label className="flex w-full items-center justify-between rounded-[5px] border border-border-strong/70 bg-background px-2.5 py-1.5 text-xs cursor-pointer select-none">
+                                    <span className="inline-flex items-center gap-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={
+                                          Number.parseInt(
+                                            variant.stock || "0",
+                                            10
+                                          ) > 0
+                                        }
+                                        onChange={(e) =>
+                                          updateVariant(variant.localId, {
+                                            stock: e.target.checked
+                                              ? String(DEFAULT_IN_STOCK_QTY)
+                                              : "0",
+                                          })
+                                        }
+                                        className="h-3.5 w-3.5 accent-chocolate rounded"
+                                      />
+                                      <span className="font-medium text-foreground">
+                                        {Number.parseInt(
+                                          variant.stock || "0",
+                                          10
+                                        ) > 0
+                                          ? "In Stock"
+                                          : "Out of Stock"}
+                                      </span>
+                                    </span>
                                   </label>
-                                  <input
-                                    required
-                                    type="number"
-                                    min={0}
-                                    value={variant.stock}
-                                    onChange={(e) =>
-                                      updateVariant(variant.localId, {
-                                        stock: e.target.value,
-                                      })
-                                    }
-                                    placeholder="Enter stock quantity"
-                                    className="w-full rounded-[5px] border border-border-strong/70 bg-background px-2.5 py-1.5 text-xs"
-                                  />
                                 </div>
 
                                 <div>

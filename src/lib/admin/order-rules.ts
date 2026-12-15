@@ -8,40 +8,46 @@ export type AdminOrderStatus =
   | "refunded"
   | "reconciliation_required";
 
-export const COURIER_PARTNERS = [
-  "DTDC",
-  "Delhivery",
-  "India Post",
-  "Other",
-] as const;
+export const FIXED_COURIER_PARTNER = "India Post" as const;
+export const FIXED_TRACKING_URL = "https://www.indiapost.gov.in/" as const;
+
+export const COURIER_PARTNERS = [FIXED_COURIER_PARTNER] as const;
 
 export type CourierPartner = (typeof COURIER_PARTNERS)[number];
 
 const ALLOWED_TRANSITIONS: Record<AdminOrderStatus, AdminOrderStatus[]> = {
-  pending: ["confirmed", "processing", "cancelled"],
+  pending: ["confirmed", "processing", "shipped", "cancelled"],
   confirmed: ["processing", "shipped", "cancelled"],
   processing: ["shipped", "cancelled"],
-  shipped: ["delivered", "cancelled"],
+  shipped: ["shipped", "delivered", "cancelled"],
   delivered: [],
   cancelled: [],
   refunded: [],
-  reconciliation_required: ["confirmed", "cancelled", "refunded"],
+  reconciliation_required: ["confirmed", "shipped", "cancelled", "refunded"],
 };
 
 export function isValidOrderStatusTransition(
   fromStatus: AdminOrderStatus,
   toStatus: AdminOrderStatus
 ): boolean {
-  if (fromStatus === toStatus) return false;
+  if (fromStatus === toStatus) {
+    return fromStatus === "shipped";
+  }
   return ALLOWED_TRANSITIONS[fromStatus]?.includes(toStatus) ?? false;
 }
 
 export function normalizeIndianPhoneForWhatsApp(rawPhone: string): string {
-  const digits = rawPhone.replace(/\D/g, "");
+  let digits = rawPhone.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
   if (digits.length === 10 && /^[6-9]/.test(digits)) {
     return `91${digits}`;
   }
   if (digits.length === 12 && digits.startsWith("91")) {
+    return digits;
+  }
+  if (/^[1-9]\d{9,14}$/.test(digits)) {
     return digits;
   }
   throw new Error("Invalid customer phone number for WhatsApp.");
@@ -61,17 +67,20 @@ export function buildAdminWhatsAppUrl(params: {
 
   let message: string;
   if (params.orderStatus === "shipped") {
-    const courier = params.courierName || "our courier partner";
-    const trackingId = params.trackingId || "N/A";
-    const trackingUrl = params.trackingUrl || "";
+    const courier = params.courierName?.trim() || "our courier partner";
+    const trackingId = params.trackingId?.trim() || "N/A";
+    const trackingUrl = params.trackingUrl?.trim() || "";
     message = [
       `Hello ${name},`,
-      `Your ZAVIA CASA order #${params.orderNumber} has been shipped via ${courier}.`,
-      `Tracking ID: ${trackingId}`,
+      "",
+      `Your *ZAVIA CASA* order *#${params.orderNumber}* has been shipped!`,
+      `Courier Partner: *${courier}*`,
+      `Tracking ID: *${trackingId}*`,
       trackingUrl ? `Track your parcel: ${trackingUrl}` : "",
+      "",
       "Thank you for shopping with ZAVIA CASA.",
     ]
-      .filter(Boolean)
+      .filter((line, idx, arr) => line !== "" || (idx > 0 && arr[idx - 1] !== ""))
       .join("\n");
   } else if (params.orderStatus === "delivered") {
     message = [

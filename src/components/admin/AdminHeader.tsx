@@ -16,8 +16,11 @@ function resolveAdminRouteMeta(pathname: string): AdminRouteMeta {
   if (pathname === "/admin") {
     return { section: "Main", title: "Overview" };
   }
+  if (pathname.startsWith("/admin/orders/invoice")) {
+    return { section: "Main", title: "Order Invoices" };
+  }
   if (pathname.startsWith("/admin/orders/print")) {
-    return { section: "Main", title: "Print Address Slips" };
+    return { section: "Main", title: "Shipping Labels" };
   }
   if (pathname.startsWith("/admin/orders/")) {
     return { section: "Main", title: "Order Details" };
