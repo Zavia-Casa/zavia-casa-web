@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { ProductDetailSkeleton } from "@/components/ui/Skeleton";
-import { getSiteUrl } from "@/lib/env";
+import {
+  buildBreadcrumbListSchema,
+  buildProductSchema,
+} from "@/lib/schema";
 import { buildPageMetadata } from "@/lib/seo";
 import {
   getActiveProductBySlug,
@@ -70,36 +74,16 @@ async function ProductDetailContent({
     getWhatsAppConfig(),
   ]);
 
-  const inStock = product.variants.some(
-    (v) => v.is_active && v.stock_quantity > 0
-  );
-  const siteUrl = getSiteUrl();
-
-  const productJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    description: product.description,
-    image: product.images.map((i) => i.cloudinary_url),
-    offers: {
-      "@type": "Offer",
-      url: `${siteUrl}/products/${product.slug}`,
-      priceCurrency: "INR",
-      price: (product.price_paise / 100).toFixed(2),
-      availability: inStock
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
-    },
-  };
-
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c"),
-        }}
+      <JsonLd
+        data={buildBreadcrumbListSchema([
+          { name: "Home", path: "/" },
+          { name: "Shop", path: "/shop" },
+          { name: product.name, path: `/products/${product.slug}` },
+        ])}
       />
+      <JsonLd data={buildProductSchema(product)} />
       <ProductDetailClient
         product={product}
         whatsappNumber={whatsappConfig?.enabled ? whatsappConfig.number : null}
