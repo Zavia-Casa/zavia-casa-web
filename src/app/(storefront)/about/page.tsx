@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildBreadcrumbListSchema } from "@/lib/schema";
 import { buildPageMetadata } from "@/lib/seo";
 import {
   getAboutPageConfig,
@@ -128,6 +130,12 @@ async function AboutContent() {
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
+      <JsonLd
+        data={buildBreadcrumbListSchema([
+          { name: "Home", path: "/" },
+          { name: "About Us", path: "/about" },
+        ])}
+      />
       <Suspense fallback={<AboutPageSkeleton />}>
         <AboutContent />
       </Suspense>

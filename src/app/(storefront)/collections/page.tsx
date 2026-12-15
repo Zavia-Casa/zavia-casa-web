@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildBreadcrumbListSchema } from "@/lib/schema";
 import { buildPageMetadata } from "@/lib/seo";
 import { CollectionsSkeleton } from "@/components/ui/Skeleton";
 import { ArrowRight } from "lucide-react";
@@ -82,6 +84,12 @@ async function CollectionsList() {
 export default function CollectionsPage() {
   return (
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <JsonLd
+        data={buildBreadcrumbListSchema([
+          { name: "Home", path: "/" },
+          { name: "Collections", path: "/collections" },
+        ])}
+      />
       <div className="border-b border-border pb-6">
         <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
           Curated Edits

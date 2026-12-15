@@ -3,7 +3,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
+import {
+  buildBreadcrumbListSchema,
+  buildCollectionPageSchema,
+} from "@/lib/schema";
 import { buildPageMetadata } from "@/lib/seo";
 import { CollectionDetailSkeleton } from "@/components/ui/Skeleton";
 import { ArrowLeft } from "lucide-react";
@@ -66,6 +71,14 @@ async function CollectionContent({
 
   return (
     <>
+      <JsonLd
+        data={buildBreadcrumbListSchema([
+          { name: "Home", path: "/" },
+          { name: "Collections", path: "/collections" },
+          { name: collection.name, path: `/collections/${collection.slug}` },
+        ])}
+      />
+      <JsonLd data={buildCollectionPageSchema(collection, productsResult.items)} />
       <div className="relative overflow-hidden rounded-[8px] border border-border bg-[#EFE7DD] min-h-[200px] sm:min-h-[250px] flex items-center mb-8 sm:mb-10">
         {collection.image_url && (
           <div className="absolute inset-0">

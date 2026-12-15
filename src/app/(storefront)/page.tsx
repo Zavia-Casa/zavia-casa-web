@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { getHeroBannersConfig } from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
+import { buildBreadcrumbListSchema } from "@/lib/schema";
 import { buildPageMetadata } from "@/lib/seo";
 import { HeroSection } from "@/components/storefront/HeroSection";
 import { CategorySection } from "@/components/storefront/CategorySection";
@@ -43,6 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={buildBreadcrumbListSchema([{ name: "Home", path: "/" }])} />
       <Suspense fallback={<HeroSectionSkeleton />}>
         <HeroSection />
       </Suspense>
