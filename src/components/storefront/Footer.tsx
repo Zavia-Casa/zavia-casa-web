@@ -1,33 +1,117 @@
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { BrandLogo } from "@/components/storefront/BrandLogo";
-import { FooterMobileAccordion } from "@/components/storefront/FooterMobileAccordion";
+import { FooterCartButton } from "@/components/storefront/FooterCartButton";
 import {
-  getActiveCategories,
-  getFooterConfig,
-  type FooterColumn,
-} from "@/lib/catalog";
+  FooterIconGlyph,
+  FooterMobileAccordion,
+  type FooterDisplayColumn,
+  type FooterDisplayItem,
+  type FooterIconLink,
+} from "@/components/storefront/FooterMobileAccordion";
+import { getFooterConfig } from "@/lib/catalog";
+import { buildWhatsAppOrderUrl } from "@/lib/whatsapp";
+import { getWhatsAppConfig } from "@/lib/whatsapp-server";
 
 export async function Footer() {
-  const [footerConfig, categories] = await Promise.all([
+  const [footerConfig, whatsappConfig] = await Promise.all([
     getFooterConfig(),
-    getActiveCategories(),
+    getWhatsAppConfig(),
   ]);
 
-  const shopLinks = [
-    { label: "Shop All", href: "/shop" },
-    { label: "Collections", href: "/collections" },
-    ...categories.slice(0, 6).map((cat) => ({
-      label: cat.name,
-      href: `/shop?category=${cat.slug}`,
-    })),
-  ];
+  const whatsappHelpHref = whatsappConfig?.number
+    ? buildWhatsAppOrderUrl(
+        whatsappConfig.number,
+        "Hi Zavia Casa, I need help with an enquiry."
+      )
+    : "/contact";
 
-  const columns: FooterColumn[] = [
-    { title: "Shop", links: shopLinks },
-    ...(footerConfig?.columns ?? []),
-  ];
-
+  const business = footerConfig?.businessDetails;
   const social = footerConfig?.socialLinks;
+
+  const contactLocationItems: FooterDisplayItem[] = [];
+  const contactIconLinks: FooterIconLink[] = [];
+
+  if (business?.address) {
+    contactLocationItems.push({
+      label: business.address,
+      href: business.mapUrl || undefined,
+      external: Boolean(business.mapUrl),
+      isAddress: true,
+    });
+  }
+  if (business?.hours) {
+    contactLocationItems.push({ label: business.hours });
+  }
+
+  if (business?.phone) {
+    contactIconLinks.push({
+      label: `Call ${business.phone}`,
+      title: business.phone,
+      href: `tel:${business.phone.replace(/[^\d+]/g, "")}`,
+      icon: "phone",
+    });
+  }
+  if (business?.email) {
+    contactIconLinks.push({
+      label: `Email ${business.email}`,
+      title: business.email,
+      href: `mailto:${business.email}`,
+      icon: "mail",
+    });
+  }
+  if (business?.mapUrl) {
+    contactIconLinks.push({
+      label: "View on Google Maps",
+      title: "Open location in Google Maps",
+      href: business.mapUrl,
+      icon: "map",
+      external: true,
+    });
+  }
+  if (social?.instagram) {
+    contactIconLinks.push({
+      label: "Instagram",
+      title: "Follow us on Instagram",
+      href: social.instagram,
+      icon: "instagram",
+      external: true,
+    });
+  }
+
+  if (contactLocationItems.length === 0 && contactIconLinks.length === 0) {
+    contactLocationItems.push({
+      label: "Reach us anytime via Contact Us or WhatsApp Direct Help.",
+    });
+  }
+
+  const columns: FooterDisplayColumn[] = [
+    {
+      title: "Quick Links",
+      items: [
+        { label: "About Us", href: "/about" },
+        { label: "Shop", href: "/shop" },
+        { label: "My Shopping Cart", action: "open-cart" },
+      ],
+    },
+    {
+      title: "Customer Policy",
+      items: [
+        { label: "Privacy Policy", href: "/privacy-policy" },
+        { label: "Contact Us", href: "/contact" },
+        {
+          label: "WhatsApp Direct Help",
+          href: whatsappHelpHref,
+          external: whatsappHelpHref.startsWith("http"),
+        },
+      ],
+    },
+    {
+      title: "Contact & Location",
+      items: contactLocationItems,
+      iconLinks: contactIconLinks,
+    },
+  ];
 
   return (
     <footer className="bg-ivory text-foreground">
@@ -41,131 +125,100 @@ export async function Footer() {
                 {footerConfig.tagline}
               </p>
             )}
-            {/* Social Media Icons (only render configured URLs from database) */}
-            {social &&
-              (social.instagram ||
-                social.facebook ||
-                social.pinterest ||
-                social.tiktok ||
-                social.youtube) && (
-                <div className="flex items-center gap-3.5 pt-1 text-foreground/80">
-                  {social.instagram && (
-                    <a
-                      href={social.instagram}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Instagram"
-                      className="hover:text-chocolate transition-colors"
-                    >
-                      <svg
-                        className="h-[18px] w-[18px]"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                      </svg>
-                    </a>
-                  )}
-                  {social.facebook && (
-                    <a
-                      href={social.facebook}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Facebook"
-                      className="hover:text-chocolate transition-colors"
-                    >
-                      <svg
-                        className="h-[18px] w-[18px]"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                      >
-                        <path d="M12 2a10 10 0 0 0-1.56 19.88v-7.03H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.77l-.44 2.85h-2.33v7.03A10 10 0 0 0 12 2Z" />
-                      </svg>
-                    </a>
-                  )}
-                  {social.pinterest && (
-                    <a
-                      href={social.pinterest}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Pinterest"
-                      className="hover:text-chocolate transition-colors"
-                    >
-                      <svg
-                        className="h-[18px] w-[18px]"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                      >
-                        <path d="M12 2a10 10 0 0 0-3.65 19.31c-.05-.83-.09-2.1.02-3 .1-.82.66-2.81.66-2.81s-.17-.34-.17-.84c0-.79.46-1.38 1.03-1.38.48 0 .72.36.72.8 0 .49-.31 1.22-.47 1.9-.14.57.28 1.03.85 1.03 1.02 0 1.81-1.08 1.81-2.64 0-1.38-.99-2.34-2.41-2.34-1.64 0-2.6 1.23-2.6 2.5 0 .5.19 1.03.43 1.32.05.06.05.11.04.17-.04.18-.14.57-.16.65-.03.11-.09.13-.2.08-.75-.35-1.22-1.45-1.22-2.33 0-1.9 1.38-3.64 3.98-3.64 2.09 0 3.71 1.49 3.71 3.48 0 2.08-1.31 3.75-3.13 3.75-.61 0-1.19-.32-1.39-.7l-.38 1.44c-.14.53-.51 1.19-.76 1.6A10 10 0 1 0 12 2Z" />
-                      </svg>
-                    </a>
-                  )}
-                  {social.tiktok && (
-                    <a
-                      href={social.tiktok}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="TikTok"
-                      className="hover:text-chocolate transition-colors"
-                    >
-                      <svg
-                        className="h-[18px] w-[18px]"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                      >
-                        <path d="M16.6 5.82s.51.5 0 0A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48Z" />
-                      </svg>
-                    </a>
-                  )}
-                  {social.youtube && (
-                    <a
-                      href={social.youtube}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="YouTube"
-                      className="hover:text-chocolate transition-colors"
-                    >
-                      <svg
-                        className="h-[18px] w-[18px]"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                      >
-                        <path d="M21.58 7.19a2.75 2.75 0 0 0-1.94-1.95C17.93 4.78 12 4.78 12 4.78s-5.93 0-7.64.46a2.75 2.75 0 0 0-1.94 1.95C1.96 8.91 1.96 12 1.96 12s0 3.09.46 4.81a2.75 2.75 0 0 0 1.94 1.95c1.71.46 7.64.46 7.64.46s5.93 0 7.64-.46a2.75 2.75 0 0 0 1.94-1.95c.46-1.72.46-4.81.46-4.81s0-3.09-.46-4.81ZM9.98 15.02V8.98L15.22 12l-5.24 3.02Z" />
-                      </svg>
-                    </a>
-                  )}
-                </div>
-              )}
           </div>
 
-          {/* Navigation Columns */}
+          {/* Navigation & Contact Columns */}
           <div className="lg:col-span-8">
             <FooterMobileAccordion columns={columns} />
 
-            <div className="hidden sm:grid sm:grid-cols-4 gap-8">
+            <div className="hidden sm:grid sm:grid-cols-3 gap-8">
               {columns.map((col) => (
                 <div key={col.title}>
-                  <h3 className="text-[13px] font-semibold text-foreground mb-3.5 tracking-wide">
+                  <h3 className="text-[15px] font-bold text-foreground mb-3.5 tracking-wide">
                     {col.title}
                   </h3>
-                  <ul className="space-y-2">
-                    {col.links.map((link) => (
-                      <li key={link.label}>
-                        <Link
-                          href={link.href}
-                          className="text-[12.5px] text-muted hover:text-chocolate transition-colors"
-                        >
-                          {link.label}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="space-y-3">
+                    <ul className="space-y-2">
+                      {col.items.map((item, idx) => (
+                        <li key={`${item.label}-${idx}`}>
+                          {item.action === "open-cart" ? (
+                            <FooterCartButton
+                              label={item.label}
+                              className="text-[12.5px] text-muted hover:text-chocolate transition-colors cursor-pointer"
+                            />
+                          ) : item.href ? (
+                            item.external ? (
+                              <a
+                                href={item.href}
+                                target={
+                                  item.href.startsWith("http")
+                                    ? "_blank"
+                                    : undefined
+                                }
+                                rel={
+                                  item.href.startsWith("http")
+                                    ? "noopener noreferrer"
+                                    : undefined
+                                }
+                                className={
+                                  item.isAddress
+                                    ? "inline-flex items-start gap-2 text-[12.5px] leading-relaxed text-muted hover:text-chocolate transition-colors whitespace-pre-line break-words"
+                                    : "text-[12.5px] text-muted hover:text-chocolate transition-colors break-words"
+                                }
+                              >
+                                {item.isAddress && (
+                                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-chocolate" />
+                                )}
+                                <span>{item.label}</span>
+                              </a>
+                            ) : (
+                              <Link
+                                href={item.href}
+                                className="text-[12.5px] text-muted hover:text-chocolate transition-colors"
+                              >
+                                {item.label}
+                              </Link>
+                            )
+                          ) : (
+                            <p
+                              className={
+                                item.isAddress
+                                  ? "flex items-start gap-2 text-[12.5px] leading-relaxed text-muted whitespace-pre-line break-words"
+                                  : "text-[12.5px] leading-relaxed text-muted whitespace-pre-line break-words"
+                              }
+                            >
+                              {item.isAddress && (
+                                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-chocolate" />
+                              )}
+                              <span>{item.label}</span>
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+
+                    {col.iconLinks && col.iconLinks.length > 0 && (
+                      <div className="flex items-center gap-2.5 pt-0.5">
+                        {col.iconLinks.map((iconLink) => (
+                          <a
+                            key={iconLink.label}
+                            href={iconLink.href}
+                            aria-label={iconLink.label}
+                            title={iconLink.title}
+                            target={iconLink.external ? "_blank" : undefined}
+                            rel={
+                              iconLink.external
+                                ? "noopener noreferrer"
+                                : undefined
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-strong/60 bg-white/70 text-foreground/80 hover:border-chocolate hover:text-chocolate hover:bg-white transition-colors"
+                          >
+                            <FooterIconGlyph icon={iconLink.icon} />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

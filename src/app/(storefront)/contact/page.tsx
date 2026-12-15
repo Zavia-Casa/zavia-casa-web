@@ -1,37 +1,50 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import {
   ArrowRight,
-  HelpCircle,
+  Clock,
   Mail,
-  PackageCheck,
-  RotateCcw,
+  MapPin,
+  MessageCircle,
+  Phone,
   Truck,
 } from "lucide-react";
 import { ContactForm } from "@/components/storefront/ContactForm";
 import { ContentSkeleton } from "@/components/ui/Skeleton";
-import { getContactPageConfig, getShippingConfig } from "@/lib/catalog";
+import {
+  getContactPageConfig,
+  getFooterConfig,
+  getShippingConfig,
+} from "@/lib/catalog";
 import { formatMoney } from "@/lib/utils";
+import {
+  buildWhatsAppOrderUrl,
+  formatWhatsAppDisplay,
+} from "@/lib/whatsapp";
+import { getWhatsAppConfig } from "@/lib/whatsapp-server";
 
 export const metadata: Metadata = {
-  title: "Contact & Help Center",
+  title: "Contact Us",
   description:
-    "Get in touch with Zavia Casa customer care, shipping info, and returns.",
+    "Get in touch with Zavia Casa for product inquiries, shipping info, and direct WhatsApp support.",
 };
 
-function getHelpCardIcon(id: string) {
-  const lower = id.toLowerCase();
-  if (lower.includes("track")) return PackageCheck;
-  if (lower.includes("return")) return RotateCcw;
-  return HelpCircle;
-}
-
 async function ContactContent() {
-  const [contact, shippingConfig] = await Promise.all([
-    getContactPageConfig(),
-    getShippingConfig(),
-  ]);
+  const [contact, shippingConfig, footerConfig, whatsappConfig] =
+    await Promise.all([
+      getContactPageConfig(),
+      getShippingConfig(),
+      getFooterConfig(),
+      getWhatsAppConfig(),
+    ]);
+
+  const business = footerConfig?.businessDetails;
+  const whatsappUrl = whatsappConfig?.number
+    ? buildWhatsAppOrderUrl(
+        whatsappConfig.number,
+        "Hi Zavia Casa, I need help with an enquiry."
+      )
+    : null;
 
   return (
     <>
@@ -42,11 +55,12 @@ async function ContactContent() {
           </p>
         )}
         <h1 className="mt-1.5 font-serif text-3xl sm:text-4xl font-normal text-foreground">
-          {contact?.headline || "Contact & Help Center"}
+          {contact?.headline || "Contact Us"}
         </h1>
-        {contact?.subtitle && (
-          <p className="mt-2 max-w-xl text-sm text-muted">{contact.subtitle}</p>
-        )}
+        <p className="mt-2 max-w-xl text-sm text-muted">
+          We are here to help with product inquiries, shipping details, and
+          direct customer support.
+        </p>
         <div className="mt-5 h-px w-full bg-sand" />
       </div>
 
@@ -70,7 +84,7 @@ async function ContactContent() {
           <ContactForm />
         </div>
 
-        {/* Right: Help & Policy Cards */}
+        {/* Right: Shipping, Company Mail, WhatsApp & Address */}
         <div className="lg:col-span-5 space-y-4">
           {shippingConfig && (
             <div
@@ -108,39 +122,108 @@ async function ContactContent() {
             </div>
           )}
 
-          {(contact?.cards ?? []).map((card) => {
-            const Icon = getHelpCardIcon(card.id);
-            const isTrackCard = card.id.toLowerCase().includes("track");
-
-            return (
-              <div
-                key={card.id}
-                id={card.id}
-                className="rounded-[12px] bg-ivory p-5 sm:p-6 space-y-2.5"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-chocolate">
-                    <Icon className="h-4 w-4" strokeWidth={1.7} />
-                  </span>
-                  <h3 className="font-serif text-xl text-foreground">
-                    {card.title}
-                  </h3>
-                </div>
-                <p className="text-sm leading-relaxed text-muted">{card.body}</p>
-                {isTrackCard && (
-                  <div className="pt-1">
-                    <Link
-                      href="/orders/track"
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-chocolate hover:text-espresso underline underline-offset-4"
-                    >
-                      <span>Go to Order Tracking</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
+          {/* Company Email & Phone */}
+          {(business?.email || business?.phone || business?.hours) && (
+            <div className="rounded-[12px] bg-ivory p-5 sm:p-6 space-y-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-chocolate">
+                  <Mail className="h-4 w-4" strokeWidth={1.7} />
+                </span>
+                <h3 className="font-serif text-xl text-foreground">
+                  Direct Contact
+                </h3>
+              </div>
+              <div className="space-y-2 text-sm text-muted">
+                {business.email && (
+                  <a
+                    href={`mailto:${business.email}`}
+                    className="flex items-center gap-2.5 text-foreground hover:text-chocolate transition-colors break-all"
+                  >
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-chocolate" />
+                    <span className="underline underline-offset-4">
+                      {business.email}
+                    </span>
+                  </a>
+                )}
+                {business.phone && (
+                  <a
+                    href={`tel:${business.phone.replace(/[^\d+]/g, "")}`}
+                    className="flex items-center gap-2.5 text-foreground hover:text-chocolate transition-colors"
+                  >
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-chocolate" />
+                    <span>{business.phone}</span>
+                  </a>
+                )}
+                {business.hours && (
+                  <p className="flex items-center gap-2.5 text-xs text-muted pt-0.5">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-chocolate" />
+                    <span>{business.hours}</span>
+                  </p>
                 )}
               </div>
-            );
-          })}
+            </div>
+          )}
+
+          {/* WhatsApp Direct Redirection */}
+          {whatsappUrl && whatsappConfig && (
+            <div className="rounded-[12px] bg-ivory p-5 sm:p-6 space-y-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366]/15 text-[#128C7E]">
+                  <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+                </span>
+                <h3 className="font-serif text-xl text-foreground">
+                  WhatsApp Direct Help
+                </h3>
+              </div>
+              <p className="text-sm leading-relaxed text-muted">
+                Chat with us directly on WhatsApp (
+                <span className="text-foreground font-medium">
+                  {formatWhatsAppDisplay(whatsappConfig.number)}
+                </span>
+                ) for quick order or product assistance.
+              </p>
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-[6px] bg-chocolate px-4 py-2 text-xs font-medium text-cream-light hover:bg-espresso transition-colors"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>Chat on WhatsApp</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          )}
+
+          {/* Store Address & Location */}
+          {business?.address && (
+            <div className="rounded-[12px] bg-ivory p-5 sm:p-6 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-chocolate">
+                  <MapPin className="h-4 w-4" strokeWidth={1.7} />
+                </span>
+                <h3 className="font-serif text-xl text-foreground">
+                  Store Address
+                </h3>
+              </div>
+              <p className="text-sm leading-relaxed text-muted whitespace-pre-line">
+                {business.address}
+              </p>
+              {business.mapUrl && (
+                <div className="pt-1">
+                  <a
+                    href={business.mapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-chocolate hover:text-espresso underline underline-offset-4"
+                  >
+                    <span>View on Google Maps</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </>
@@ -150,7 +233,7 @@ async function ContactContent() {
 export default function ContactPage() {
   return (
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:py-12">
-      <Suspense fallback={<ContentSkeleton label="Loading help center" />}>
+      <Suspense fallback={<ContentSkeleton label="Loading contact page" />}>
         <ContactContent />
       </Suspense>
     </div>

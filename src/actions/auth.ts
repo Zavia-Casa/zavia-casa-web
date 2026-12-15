@@ -22,6 +22,10 @@ import {
   resetPasswordWithOtpSchema,
   updateProfileSchema,
 } from "@/lib/validations/auth";
+import {
+  buildPasswordResetOtpEmailTemplate,
+  sendBrevoTransactionalEmail,
+} from "@/lib/brevo";
 import type { ActionResult } from "@/types";
 
 export async function signInAction(input: {
@@ -240,8 +244,8 @@ export async function requestPasswordResetAction(input: {
       );
     }
 
+    const admin = createAdminClient();
     if (parsed.scope === "admin") {
-      const admin = createAdminClient();
       const { data: adminRow } = await admin
         .from("admin_users")
         .select("id")
@@ -255,16 +259,43 @@ export async function requestPasswordResetAction(input: {
       }
     }
 
-    const supabase = await createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(parsed.email);
-    if (error) {
+    const { data: linkData, error: linkError } =
+      await admin.auth.admin.generateLink({
+        type: "recovery",
+        email: parsed.email,
+      });
+
+    const otp = linkData?.properties?.email_otp;
+    if (linkError || !otp) {
       throw new ValidationError(
-        "Unable to send OTP right now. Please try again in a moment."
+        "Unable to generate OTP right now. Please try again in a moment."
+      );
+    }
+
+    const fullName =
+      typeof existingUser.user_metadata?.full_name === "string"
+        ? existingUser.user_metadata.full_name
+        : "";
+    const { subject, htmlContent } = buildPasswordResetOtpEmailTemplate({
+      recipientName: fullName,
+      otp,
+    });
+
+    try {
+      await sendBrevoTransactionalEmail({
+        toEmail: parsed.email,
+        toName: fullName || parsed.email,
+        subject,
+        htmlContent,
+      });
+    } catch {
+      throw new ValidationError(
+        "Unable to send OTP email via Brevo right now. Please try again in a moment."
       );
     }
 
     return actionSuccess({
-      message: `A 6-digit OTP has been sent to ${parsed.email}.`,
+      message: `A ${otp.length}-digit OTP has been sent to ${parsed.email}.`,
     });
   } catch (error) {
     return actionError(error);

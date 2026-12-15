@@ -1,17 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { ExternalLink, MessageCircle } from "lucide-react";
 import { adminQueryKeys } from "@/lib/admin/queries";
 import { updateOrderStatusAction } from "@/actions/admin-orders";
 import {
-  COURIER_PARTNERS,
+  buildAdminWhatsAppUrl,
+  FIXED_COURIER_PARTNER,
+  FIXED_TRACKING_URL,
   type AdminOrderStatus,
 } from "@/lib/admin/order-rules";
 
 interface OrderStatusFormProps {
   orderId: string;
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
   currentStatus: AdminOrderStatus;
   initialCourier?: string | null;
   initialTrackingId?: string | null;
@@ -20,25 +26,39 @@ interface OrderStatusFormProps {
 
 export function OrderStatusForm({
   orderId,
+  orderNumber,
+  customerName,
+  customerPhone,
   currentStatus,
-  initialCourier,
   initialTrackingId,
-  initialTrackingUrl,
 }: OrderStatusFormProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [toStatus, setToStatus] = useState<AdminOrderStatus>(currentStatus);
-  const [courierName, setCourierName] = useState(
-    initialCourier || COURIER_PARTNERS[0]
-  );
   const [trackingId, setTrackingId] = useState(initialTrackingId || "");
-  const [trackingUrl, setTrackingUrl] = useState(initialTrackingUrl || "");
   const [note, setNote] = useState("");
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
   } | null>(null);
+
+  const whatsappTrackingHref = useMemo(() => {
+    if (!trackingId.trim()) return null;
+    try {
+      return buildAdminWhatsAppUrl({
+        customerName,
+        customerPhone,
+        orderNumber,
+        orderStatus: "shipped",
+        courierName: FIXED_COURIER_PARTNER,
+        trackingId: trackingId.trim(),
+        trackingUrl: FIXED_TRACKING_URL,
+      });
+    } catch {
+      return null;
+    }
+  }, [customerName, customerPhone, orderNumber, trackingId]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,9 +68,9 @@ export function OrderStatusForm({
       const result = await updateOrderStatusAction({
         orderId,
         toStatus,
-        courierName: toStatus === "shipped" ? courierName : undefined,
-        trackingId: toStatus === "shipped" ? trackingId : undefined,
-        trackingUrl: toStatus === "shipped" ? trackingUrl : undefined,
+        courierName: toStatus === "shipped" ? FIXED_COURIER_PARTNER : undefined,
+        trackingId: toStatus === "shipped" ? trackingId.trim() : undefined,
+        trackingUrl: toStatus === "shipped" ? FIXED_TRACKING_URL : undefined,
         note,
       });
 
@@ -61,7 +81,10 @@ export function OrderStatusForm({
 
       setFeedback({
         type: "ok",
-        text: `Status updated to "${result.data.orderStatus}". Outbox queued (sent: ${result.data.emailSent}).`,
+        text:
+          result.data.orderStatus === "shipped"
+            ? `Order #${orderNumber} updated to Shipped. Click "Send Tracking on WhatsApp" below to notify ${customerName}.`
+            : `Order status updated to "${result.data.orderStatus}".`,
       });
       setNote("");
       void queryClient.invalidateQueries({
@@ -84,7 +107,7 @@ export function OrderStatusForm({
           id="os-status"
           value={toStatus}
           onChange={(e) => setToStatus(e.target.value as AdminOrderStatus)}
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
+          className="w-full rounded-[5px] border border-border-strong/70 bg-white px-3 py-2 text-xs text-foreground"
         >
           <option value="pending">Pending</option>
           <option value="confirmed">Confirmed</option>
@@ -98,28 +121,23 @@ export function OrderStatusForm({
       {toStatus === "shipped" && (
         <div className="space-y-3 rounded-[6px] border border-border bg-ivory/70 p-3.5">
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted">
-            Courier &amp; Tracking Details (Required)
+            Courier &amp; Tracking Details
           </p>
           <div>
             <label htmlFor="os-courier" className="block text-xs mb-1">
               Courier Partner
             </label>
-            <select
+            <input
               id="os-courier"
-              value={courierName}
-              onChange={(e) => setCourierName(e.target.value)}
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
-            >
-              {COURIER_PARTNERS.map((partner) => (
-                <option key={partner} value={partner}>
-                  {partner}
-                </option>
-              ))}
-            </select>
+              type="text"
+              readOnly
+              value={FIXED_COURIER_PARTNER}
+              className="w-full rounded-[5px] border border-border-strong/50 bg-ivory px-3 py-2 text-xs font-medium text-foreground cursor-default"
+            />
           </div>
           <div>
             <label htmlFor="os-tracking-id" className="block text-xs mb-1">
-              Tracking ID
+              Tracking ID *
             </label>
             <input
               id="os-tracking-id"
@@ -127,8 +145,8 @@ export function OrderStatusForm({
               required
               value={trackingId}
               onChange={(e) => setTrackingId(e.target.value)}
-              placeholder="Enter tracking ID"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
+              placeholder="Enter India Post tracking ID"
+              className="w-full rounded-[5px] border border-border-strong/70 bg-white px-3 py-2 text-xs text-foreground"
             />
           </div>
           <div>
@@ -138,11 +156,9 @@ export function OrderStatusForm({
             <input
               id="os-tracking-url"
               type="url"
-              required
-              value={trackingUrl}
-              onChange={(e) => setTrackingUrl(e.target.value)}
-              placeholder="Enter tracking URL"
-              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
+              readOnly
+              value={FIXED_TRACKING_URL}
+              className="w-full rounded-[5px] border border-border-strong/50 bg-ivory px-3 py-2 text-xs text-muted cursor-default"
             />
           </div>
         </div>
@@ -158,30 +174,45 @@ export function OrderStatusForm({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Enter note"
-          className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
+          className="w-full rounded-[5px] border border-border-strong/70 bg-white px-3 py-2 text-xs text-foreground"
         />
       </div>
 
       {feedback && (
-        <p
+        <div
           role={feedback.type === "err" ? "alert" : "status"}
           className={
             feedback.type === "err"
-              ? "text-xs text-[#8A2C2C]"
-              : "text-xs text-foreground"
+              ? "rounded-[5px] bg-[#FDF4F4] px-3 py-2 text-xs text-[#8A2C2C] ring-1 ring-[#8A2C2C]/25"
+              : "rounded-[5px] bg-[#25D366]/10 px-3 py-2 text-xs text-[#128C7E] ring-1 ring-[#128C7E]/25"
           }
         >
           {feedback.text}
-        </p>
+        </div>
       )}
 
-      <button
-        type="submit"
-        disabled={isPending}
-        className="w-full rounded-[5px] bg-chocolate py-2.5 text-xs font-medium text-cream-light hover:bg-espresso disabled:opacity-60"
-      >
-        {isPending ? "Updating..." : "Update Order Status"}
-      </button>
+      <div className="space-y-2.5">
+        <button
+          type="submit"
+          disabled={isPending}
+          className="w-full rounded-[5px] bg-chocolate py-2.5 text-xs font-medium text-cream-light hover:bg-espresso disabled:opacity-60 cursor-pointer transition-colors"
+        >
+          {isPending ? "Updating..." : "Update Order Status"}
+        </button>
+
+        {toStatus === "shipped" && whatsappTrackingHref && (
+          <a
+            href={whatsappTrackingHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-[5px] bg-[#1B6B46] py-2.5 px-4 text-xs font-medium text-white hover:bg-[#145335] transition-colors"
+          >
+            <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.8} />
+            <span>Send Tracking on WhatsApp</span>
+            <ExternalLink className="h-3 w-3 opacity-80" />
+          </a>
+        )}
+      </div>
     </form>
   );
 }

@@ -262,11 +262,20 @@ export interface FooterSocialLinks {
   youtube: string | null;
 }
 
+export interface FooterBusinessDetails {
+  address: string;
+  phone: string;
+  email: string;
+  hours: string;
+  mapUrl: string;
+}
+
 export interface FooterConfig {
   tagline: string;
   copyright: string;
   socialLinks: FooterSocialLinks;
   columns: FooterColumn[];
+  businessDetails: FooterBusinessDetails;
 }
 
 export interface AboutPagePillar {
@@ -532,9 +541,27 @@ export async function getInstagramGalleryConfig(): Promise<InstagramGalleryConfi
   return { handle, url, items };
 }
 
+export function parseFooterBusinessDetails(
+  raw: unknown
+): FooterBusinessDetails {
+  const record =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+
+  return {
+    address: typeof record.address === "string" ? record.address.trim() : "",
+    phone: typeof record.phone === "string" ? record.phone.trim() : "",
+    email: typeof record.email === "string" ? record.email.trim() : "",
+    hours: typeof record.hours === "string" ? record.hours.trim() : "",
+    mapUrl: typeof record.map_url === "string" ? record.map_url.trim() : "",
+  };
+}
+
 export async function getFooterConfig(): Promise<FooterConfig | null> {
   "use cache";
   cacheLife("minutes");
+  cacheTag("settings");
 
   const value = await getSiteSettingRecord("footer_config");
   if (!value) return null;
@@ -574,7 +601,9 @@ export async function getFooterConfig(): Promise<FooterConfig | null> {
         .filter((col) => col.title.trim().length > 0 && col.links.length > 0)
     : [];
 
-  return { tagline, copyright, socialLinks, columns };
+  const businessDetails = parseFooterBusinessDetails(value.business_details);
+
+  return { tagline, copyright, socialLinks, columns, businessDetails };
 }
 
 export async function getAboutPageConfig(): Promise<AboutPageConfig | null> {
