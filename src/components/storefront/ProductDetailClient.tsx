@@ -95,14 +95,39 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     }
 
     setError(null);
-    setSubmitting(buyNow ? "buy" : "cart");
+
+    const optimisticItem = {
+      variantId: selectedVariant.id,
+      productId: product.id,
+      productName: product.name,
+      productSlug: product.slug,
+      size: selectedVariant.size,
+      color: selectedVariant.color,
+      sku: selectedVariant.sku,
+      unitPricePaise: displayPricePaise,
+      compareAtPricePaise: displayCompareAtPaise,
+      imageUrl: galleryImages[0]?.cloudinary_url ?? product.images[0]?.cloudinary_url ?? null,
+      stockQuantity: selectedVariant.stock_quantity,
+    };
+
+    if (!buyNow) {
+      void addItem(
+        selectedVariant.id,
+        Math.min(quantity, maxQuantity),
+        optimisticItem
+      );
+      openDrawer();
+      return;
+    }
+
+    setSubmitting("buy");
     try {
-      await addItem(selectedVariant.id, Math.min(quantity, maxQuantity));
-      if (buyNow) {
-        router.push("/checkout");
-      } else {
-        openDrawer();
-      }
+      await addItem(
+        selectedVariant.id,
+        Math.min(quantity, maxQuantity),
+        optimisticItem
+      );
+      router.push("/checkout");
     } catch {
       setError("Unable to add this piece to your bag. Please try again.");
     } finally {

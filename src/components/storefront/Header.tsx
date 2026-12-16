@@ -24,7 +24,6 @@ const MOBILE_NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Shop All", href: "/shop" },
   { label: "Collections", href: "/collections" },
-  { label: "Shopping Bag", href: "/cart" },
   { label: "Track Order", href: "/orders/track" },
   { label: "About Zavia Casa", href: "/about" },
   { label: "Contact & Help", href: "/contact" },

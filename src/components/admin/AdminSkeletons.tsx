@@ -51,25 +51,35 @@ export function AdminOverviewSkeleton() {
         ))}
       </div>
 
-      <div className="rounded-[8px] border border-border bg-cream-light p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-6 w-36" />
-          <Skeleton className="h-4 w-20" />
-        </div>
-        <div className="divide-y divide-border">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="py-3 flex items-center justify-between gap-4">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-3 w-44" />
-              </div>
-              <div className="space-y-2 text-right">
-                <Skeleton className="h-4 w-20 ml-auto" />
-                <Skeleton className="h-3 w-24 ml-auto" />
-              </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {Array.from({ length: 2 }).map((_, colIdx) => (
+          <div
+            key={colIdx}
+            className="rounded-[8px] border border-border bg-cream-light p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-6 w-36" />
+              <Skeleton className="h-4 w-20" />
             </div>
-          ))}
-        </div>
+            <div className="divide-y divide-border">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="py-3 flex items-center justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-44" />
+                  </div>
+                  <div className="space-y-2 text-right">
+                    <Skeleton className="h-4 w-20 ml-auto" />
+                    <Skeleton className="h-3 w-24 ml-auto" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -177,20 +187,19 @@ export function AdminBannersSkeleton() {
 export function AdminSettingsSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {Array.from({ length: 2 }).map((_, i) => (
-          <div
-            key={i}
-            className="rounded-[8px] border border-border bg-cream-light p-5 space-y-4"
-          >
-            <Skeleton className="h-6 w-44" />
+      {Array.from({ length: 2 }).map((_, i) => (
+        <div
+          key={i}
+          className="rounded-[8px] border border-border bg-cream-light p-5 space-y-4"
+        >
+          <Skeleton className="h-6 w-48" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Skeleton className="h-9 w-full rounded-[5px]" />
             <Skeleton className="h-9 w-full rounded-[5px]" />
-            <Skeleton className="h-9 w-32 rounded-[5px]" />
           </div>
-        ))}
-      </div>
-      <AdminTableSkeleton columns={5} rows={4} />
+          <Skeleton className="h-9 w-36 rounded-[5px]" />
+        </div>
+      ))}
     </div>
   );
 }

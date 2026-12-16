@@ -3,9 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { prefetchAdminRoute } from "@/lib/admin/queries";
+import { adminSignOutAction } from "@/actions/auth";
+import { createClient } from "@/lib/supabase/client";
 import {
   LayoutDashboard,
   Package,
@@ -20,6 +22,7 @@ import {
   Menu,
   X,
   ArrowLeft,
+  LogOut,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -74,6 +77,20 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isLoggingOut, startLogout] = useTransition();
+
+  function handleLogout() {
+    setMobileOpen(false);
+    startLogout(async () => {
+      try {
+        queryClient.clear();
+        await createClient().auth.signOut();
+      } catch {
+        // Ignore client sign-out error; server action clears session cookies.
+      }
+      await adminSignOutAction();
+    });
+  }
 
   const navContent = (
     <div className="flex h-full flex-col">
@@ -144,17 +161,28 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-border p-4 space-y-2">
+      <div className="shrink-0 border-t border-border p-4 space-y-2.5">
         <p className="text-[11px] text-muted truncate" title={adminEmail}>
           {adminEmail}
         </p>
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-foreground/80 hover:text-chocolate"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Storefront</span>
-        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs text-foreground/80 hover:text-chocolate"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Storefront</span>
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            className="inline-flex items-center gap-1.5 rounded-[5px] bg-ivory px-2.5 py-1.5 text-xs font-medium text-foreground/85 ring-1 ring-taupe/35 hover:bg-chocolate hover:text-cream-light hover:ring-chocolate transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

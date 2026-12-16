@@ -8,7 +8,6 @@ import {
   updateShippingConfigAction,
   updateWhatsAppConfigAction,
 } from "@/actions/admin-settings";
-import { retryEmailOutboxAction } from "@/actions/admin-orders";
 import {
   formatWhatsAppDisplay,
   tryNormalizeWhatsAppNumber,
@@ -51,8 +50,6 @@ export function AdminSettingsClient({
     type: "ok" | "err";
     text: string;
   } | null>(null);
-
-  const [outboxMsg, setOutboxMsg] = useState<string | null>(null);
 
   const previewDigits = tryNormalizeWhatsAppNumber(whatsappNumber);
 
@@ -109,32 +106,12 @@ export function AdminSettingsClient({
     });
   }
 
-  function handleRetryOutbox() {
-    setOutboxMsg(null);
-    startTransition(async () => {
-      const res = await retryEmailOutboxAction();
-      if (!res.success) {
-        setOutboxMsg(res.error.message);
-        return;
-      }
-      setOutboxMsg(
-        `Processed outbox: ${res.data.sent} sent, ${res.data.failed} failed.`
-      );
-      void queryClient.invalidateQueries({
-        queryKey: adminQueryKeys.settings(),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: adminQueryKeys.overview(),
-      });
-    });
-  }
-
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="space-y-6">
       {/* WhatsApp Order Configuration */}
       <form
         onSubmit={handleSaveWhatsApp}
-        className="rounded-[8px] border border-border bg-cream-light p-5 space-y-4 lg:col-span-2"
+        className="rounded-[8px] border border-border bg-cream-light p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -253,34 +230,36 @@ export function AdminSettingsClient({
         <h2 className="font-serif text-xl text-foreground">
           Shipping Configuration
         </h2>
-        <div>
-          <label
-            htmlFor="st-threshold"
-            className="block text-xs font-medium mb-1"
-          >
-            Free Shipping Threshold (INR)
-          </label>
-          <input
-            id="st-threshold"
-            type="number"
-            min="0"
-            value={thresholdInr}
-            onChange={(e) => setThresholdInr(e.target.value)}
-            className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
-          />
-        </div>
-        <div>
-          <label htmlFor="st-fee" className="block text-xs font-medium mb-1">
-            Standard Shipping Fee (INR)
-          </label>
-          <input
-            id="st-fee"
-            type="number"
-            min="0"
-            value={shippingInr}
-            onChange={(e) => setShippingInr(e.target.value)}
-            className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
-          />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="st-threshold"
+              className="block text-xs font-medium mb-1"
+            >
+              Free Shipping Threshold (INR)
+            </label>
+            <input
+              id="st-threshold"
+              type="number"
+              min="0"
+              value={thresholdInr}
+              onChange={(e) => setThresholdInr(e.target.value)}
+              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
+            />
+          </div>
+          <div>
+            <label htmlFor="st-fee" className="block text-xs font-medium mb-1">
+              Standard Shipping Fee (INR)
+            </label>
+            <input
+              id="st-fee"
+              type="number"
+              min="0"
+              value={shippingInr}
+              onChange={(e) => setShippingInr(e.target.value)}
+              className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
+            />
+          </div>
         </div>
         {message && <p className="text-xs text-foreground">{message}</p>}
         <button
@@ -291,26 +270,6 @@ export function AdminSettingsClient({
           {isPending ? "Saving..." : "Save Settings"}
         </button>
       </form>
-
-      {/* Brevo Email Outbox */}
-      <div className="rounded-[8px] border border-border bg-cream-light p-5 space-y-4">
-        <h2 className="font-serif text-xl text-foreground">
-          Brevo Email Outbox
-        </h2>
-        <p className="text-xs text-muted">
-          Pending or retryable failed transactional emails are queued in{" "}
-          <code>email_outbox</code> and deduplicated per order status.
-        </p>
-        {outboxMsg && <p className="text-xs text-foreground">{outboxMsg}</p>}
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={handleRetryOutbox}
-          className="rounded-[5px] border border-border-strong px-4 py-2 text-xs font-medium text-foreground hover:border-chocolate"
-        >
-          Process Pending Outbox
-        </button>
-      </div>
     </div>
   );
 }

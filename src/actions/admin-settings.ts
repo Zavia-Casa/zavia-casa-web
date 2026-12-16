@@ -86,7 +86,6 @@ export async function updateShippingConfigAction(input: {
     revalidatePath("/", "layout");
     revalidatePath("/admin/settings");
     revalidatePath("/checkout");
-    revalidatePath("/cart");
     return actionSuccess(undefined);
   } catch (error) {
     return actionError(error);
@@ -147,7 +146,6 @@ export async function updateWhatsAppConfigAction(input: {
     updateTag("whatsapp-config");
     revalidatePath("/admin/settings");
     revalidatePath("/checkout");
-    revalidatePath("/cart");
     revalidatePath("/shop");
     revalidatePath("/");
 

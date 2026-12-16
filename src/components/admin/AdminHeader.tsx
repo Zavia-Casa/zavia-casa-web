@@ -1,8 +1,12 @@
 "use client";
 
+import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ExternalLink, User } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ExternalLink, LogOut, User } from "lucide-react";
+import { adminSignOutAction } from "@/actions/auth";
+import { createClient } from "@/lib/supabase/client";
 
 interface AdminRouteMeta {
   section: string;
@@ -63,9 +67,23 @@ export function AdminHeader({
   actions,
 }: AdminHeaderProps) {
   const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const [isPending, startTransition] = useTransition();
   const inferred = resolveAdminRouteMeta(pathname);
   const resolvedSection = section ?? inferred.section;
   const resolvedTitle = title ?? inferred.title;
+
+  function handleLogout() {
+    startTransition(async () => {
+      try {
+        queryClient.clear();
+        await createClient().auth.signOut();
+      } catch {
+        // Ignore client sign-out error; server action clears session cookies.
+      }
+      await adminSignOutAction();
+    });
+  }
 
   return (
     <header className="sticky top-0 z-30 print:hidden h-20 shrink-0 border-b border-border bg-cream-light/95 backdrop-blur-sm px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
@@ -102,6 +120,20 @@ export function AdminHeader({
             {adminEmail}
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={isPending}
+          aria-label="Log out of admin console"
+          title="Log Out"
+          className="inline-flex items-center gap-1.5 rounded-[5px] bg-ivory px-3 py-1.5 text-xs font-medium text-foreground/85 ring-1 ring-taupe/35 hover:bg-chocolate hover:text-cream-light hover:ring-chocolate transition-colors disabled:opacity-60 cursor-pointer"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">
+            {isPending ? "Logging out..." : "Logout"}
+          </span>
+        </button>
       </div>
     </header>
   );
