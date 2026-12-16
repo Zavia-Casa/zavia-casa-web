@@ -18,6 +18,15 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 const siteUrl = getSiteUrl();
+const supabaseOrigin = (() => {
+  const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!raw) return null;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return null;
+  }
+})();
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -63,6 +72,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           href="https://res.cloudinary.com"
           crossOrigin="anonymous"
         />
+        {supabaseOrigin && (
+          <>
+            <link rel="dns-prefetch" href={supabaseOrigin} />
+            <link
+              rel="preconnect"
+              href={supabaseOrigin}
+              crossOrigin="anonymous"
+            />
+          </>
+        )}
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{if(sessionStorage.getItem('zc_intro_shown_v1')==='1'||(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)){document.documentElement.classList.add('zc-intro-done');}}catch(e){document.documentElement.classList.add('zc-intro-done');}})();`,

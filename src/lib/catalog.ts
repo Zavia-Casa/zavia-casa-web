@@ -308,23 +308,41 @@ export interface ContactPageConfig {
   cards: ContactPageCard[];
 }
 
-async function getSiteSettingRecord(
-  key: string
-): Promise<Record<string, unknown> | null> {
+async function getAllPublicSiteSettings(): Promise<
+  Record<string, Record<string, unknown>>
+> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("settings");
+
   const supabase = createPublicAnonClient();
-  if (!supabase) return null;
+  if (!supabase) return {};
 
   const { data, error } = await supabase
     .from("site_settings")
-    .select("value")
-    .eq("key", key)
-    .maybeSingle();
+    .select("key, value");
 
-  if (error || !data?.value || typeof data.value !== "object" || Array.isArray(data.value)) {
-    return null;
+  if (error || !data) return {};
+
+  const map: Record<string, Record<string, unknown>> = {};
+  for (const row of data) {
+    if (
+      row.key &&
+      row.value &&
+      typeof row.value === "object" &&
+      !Array.isArray(row.value)
+    ) {
+      map[row.key] = row.value as Record<string, unknown>;
+    }
   }
+  return map;
+}
 
-  return data.value as Record<string, unknown>;
+async function getSiteSettingRecord(
+  key: string
+): Promise<Record<string, unknown> | null> {
+  const all = await getAllPublicSiteSettings();
+  return all[key] ?? null;
 }
 
 export async function getShippingConfig(): Promise<ShippingConfig | null> {

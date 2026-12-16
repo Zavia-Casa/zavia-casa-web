@@ -214,8 +214,6 @@ export async function adminSignOutAction(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
   revalidatePath("/", "layout");
-  revalidatePath("/admin", "layout");
-  redirect("/admin/login");
 }
 
 export async function requestPasswordResetAction(input: {
