@@ -17,8 +17,11 @@ import { useCart } from "@/components/storefront/CartProvider";
 import { useAuthModal } from "@/components/storefront/AuthModalProvider";
 import type { UserAddressRecord } from "@/actions/addresses";
 import { createOrderAction } from "@/actions/checkout";
-import { StateSelect } from "@/components/storefront/StateSelect";
-import { matchIndianState } from "@/lib/constants/india";
+import { DistrictSelect, StateSelect } from "@/components/storefront/StateSelect";
+import {
+  getDistrictsForState,
+  matchIndianState,
+} from "@/lib/constants/india";
 import { cn, formatMoney } from "@/lib/utils";
 
 interface CheckoutFormProps {
@@ -416,32 +419,41 @@ export function CheckoutForm({
           </div>
 
           <div>
-            <label htmlFor="co-district" className="block text-xs font-medium text-foreground mb-1.5">
-              District *
-            </label>
-            <input
-              id="co-district"
-              type="text"
-              value={district}
-              onChange={(e) => setDistrict(e.target.value)}
-              required
-              placeholder="Enter district"
-              className={inputClass}
-            />
-            {renderFieldError("district")}
-          </div>
-
-          <div>
             <label htmlFor="co-state" className="block text-xs font-medium text-foreground mb-1.5">
               State *
             </label>
             <StateSelect
               id="co-state"
               value={state}
-              onChange={setState}
+              onChange={(nextState) => {
+                setState(nextState);
+                const validDistricts = getDistrictsForState(nextState);
+                if (
+                  district &&
+                  !validDistricts.some(
+                    (d) => d.toLowerCase() === district.toLowerCase()
+                  )
+                ) {
+                  setDistrict("");
+                }
+              }}
               placeholder="Select state / UT"
             />
             {renderFieldError("state")}
+          </div>
+
+          <div>
+            <label htmlFor="co-district" className="block text-xs font-medium text-foreground mb-1.5">
+              District *
+            </label>
+            <DistrictSelect
+              id="co-district"
+              stateName={state}
+              value={district}
+              onChange={setDistrict}
+              placeholder="Select district"
+            />
+            {renderFieldError("district")}
           </div>
 
           <div>

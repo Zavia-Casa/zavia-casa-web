@@ -2,24 +2,37 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
-import { INDIAN_STATES_AND_UTS } from "@/lib/constants/india";
+import {
+  getDistrictsForState,
+  INDIAN_STATES_AND_UTS,
+} from "@/lib/constants/india";
 import { cn } from "@/lib/utils";
 
-interface StateSelectProps {
+interface SearchableDropdownProps {
   id?: string;
   value: string;
   onChange: (value: string) => void;
-  placeholder?: string;
+  items: readonly string[];
+  placeholder: string;
+  searchPlaceholder: string;
+  emptyMessage: string;
+  ariaLabel: string;
+  disabled?: boolean;
   className?: string;
 }
 
-export function StateSelect({
+function SearchableDropdown({
   id,
   value,
   onChange,
-  placeholder = "Select state / UT",
+  items,
+  placeholder,
+  searchPlaceholder,
+  emptyMessage,
+  ariaLabel,
+  disabled = false,
   className,
-}: StateSelectProps) {
+}: SearchableDropdownProps) {
   const [open, setOpen] = useState(false);
   const [openUpward, setOpenUpward] = useState(false);
   const [search, setSearch] = useState("");
@@ -29,17 +42,14 @@ export function StateSelect({
   const listRef = useRef<HTMLDivElement>(null);
 
   const options = useMemo(() => {
-    const base: string[] = [...INDIAN_STATES_AND_UTS];
-    if (
-      value &&
-      !(INDIAN_STATES_AND_UTS as readonly string[]).includes(value)
-    ) {
+    const base: string[] = [...items];
+    if (value && !items.includes(value)) {
       base.unshift(value);
     }
     const q = search.trim().toLowerCase();
     if (!q) return base;
     return base.filter((item) => item.toLowerCase().includes(q));
-  }, [value, search]);
+  }, [items, value, search]);
 
   useEffect(() => {
     if (!open) return;
@@ -81,8 +91,8 @@ export function StateSelect({
     };
   }, [open]);
 
-  function handleSelect(indianState: string) {
-    onChange(indianState);
+  function handleSelect(option: string) {
+    onChange(option);
     setOpen(false);
   }
 
@@ -107,16 +117,16 @@ export function StateSelect({
       <button
         id={id}
         type="button"
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => {
+          if (disabled) return;
           const next = !open;
           setOpen(next);
           if (next) {
             setSearch("");
-            const selectedIdx = value
-              ? (INDIAN_STATES_AND_UTS as readonly string[]).indexOf(value)
-              : -1;
+            const selectedIdx = value ? items.indexOf(value) : -1;
             setHighlightedIndex(selectedIdx >= 0 ? selectedIdx : 0);
             setTimeout(() => {
               searchInputRef.current?.focus();
@@ -130,7 +140,8 @@ export function StateSelect({
           }
         }}
         className={cn(
-          "w-full rounded-[6px] bg-white px-3 py-2 sm:px-3.5 sm:py-2.5 text-left text-xs sm:text-sm ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none transition-shadow flex items-center justify-between gap-2 cursor-pointer",
+          "w-full rounded-[6px] bg-white px-3 py-2 sm:px-3.5 sm:py-2.5 text-left text-xs sm:text-sm ring-1 ring-taupe/40 focus:ring-2 focus:ring-chocolate/40 focus:outline-none transition-shadow flex items-center justify-between gap-2",
+          disabled ? "opacity-60 cursor-not-allowed bg-ivory/60" : "cursor-pointer",
           className
         )}
       >
@@ -153,10 +164,10 @@ export function StateSelect({
         />
       </button>
 
-      {open && (
+      {open && !disabled && (
         <div
           role="listbox"
-          aria-label="Select Indian State or Union Territory"
+          aria-label={ariaLabel}
           className={cn(
             "absolute left-0 right-0 z-40 rounded-[10px] bg-white ring-1 ring-taupe/35 shadow-[0_14px_34px_-10px_rgba(45,32,22,0.22)] overflow-hidden",
             openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
@@ -173,7 +184,7 @@ export function StateSelect({
                 setHighlightedIndex(0);
               }}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Search state..."
+              placeholder={searchPlaceholder}
               className="w-full min-w-0 bg-transparent text-xs sm:text-sm text-foreground placeholder:text-[11px] sm:placeholder:text-xs placeholder:text-muted focus:outline-none"
             />
             {search && (
@@ -198,20 +209,20 @@ export function StateSelect({
           >
             {options.length === 0 ? (
               <p className="px-3.5 py-4 text-center text-xs text-muted">
-                No matching state found
+                {emptyMessage}
               </p>
             ) : (
-              options.map((indianState, index) => {
-                const isSelected = value === indianState;
+              options.map((option, index) => {
+                const isSelected = value === option;
                 const isHighlighted = index === highlightedIndex;
                 return (
                   <button
-                    key={indianState}
+                    key={option}
                     type="button"
                     role="option"
                     aria-selected={isSelected}
                     onMouseEnter={() => setHighlightedIndex(index)}
-                    onClick={() => handleSelect(indianState)}
+                    onClick={() => handleSelect(option)}
                     className={cn(
                       "w-full px-3.5 py-2 text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer",
                       isSelected
@@ -221,7 +232,7 @@ export function StateSelect({
                           : "text-foreground hover:bg-ivory/70"
                     )}
                   >
-                    <span className="truncate">{indianState}</span>
+                    <span className="truncate">{option}</span>
                     {isSelected && (
                       <Check className="h-3.5 w-3.5 shrink-0 text-chocolate" />
                     )}
@@ -233,5 +244,74 @@ export function StateSelect({
         </div>
       )}
     </div>
+  );
+}
+
+interface StateSelectProps {
+  id?: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+}
+
+export function StateSelect({
+  id,
+  value,
+  onChange,
+  placeholder = "Select state / UT",
+  className,
+}: StateSelectProps) {
+  return (
+    <SearchableDropdown
+      id={id}
+      value={value}
+      onChange={onChange}
+      items={INDIAN_STATES_AND_UTS}
+      placeholder={placeholder}
+      searchPlaceholder="Search state..."
+      emptyMessage="No matching state found"
+      ariaLabel="Select Indian State or Union Territory"
+      className={className}
+    />
+  );
+}
+
+interface DistrictSelectProps {
+  id?: string;
+  stateName: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+}
+
+export function DistrictSelect({
+  id,
+  stateName,
+  value,
+  onChange,
+  placeholder = "Select district",
+  className,
+}: DistrictSelectProps) {
+  const districts = useMemo(
+    () => getDistrictsForState(stateName),
+    [stateName]
+  );
+  const hasState = Boolean(stateName.trim());
+
+  return (
+    <SearchableDropdown
+      id={id}
+      value={value}
+      onChange={onChange}
+      items={districts}
+      disabled={!hasState}
+      placeholder={hasState ? placeholder : "Select state first"}
+      searchPlaceholder="Search district..."
+      emptyMessage="No matching district found"
+      ariaLabel="Select District"
+      className={className}
+    />
   );
 }
