@@ -7,11 +7,15 @@ import { cn } from "@/lib/utils";
 
 interface ShopMobileFilterDrawerProps {
   totalCount: number;
+  hasActiveFilters?: boolean;
+  onReset?: () => void;
   children: React.ReactNode;
 }
 
 export function ShopMobileFilterDrawer({
   totalCount,
+  hasActiveFilters = false,
+  onReset,
   children,
 }: ShopMobileFilterDrawerProps) {
   const [open, setOpen] = useState(false);
@@ -96,17 +100,31 @@ export function ShopMobileFilterDrawer({
               </button>
             </div>
 
-            {/* Scrollable Filter Body — closes sheet when any filter option is tapped */}
-            <div
-              className="flex-1 overflow-y-auto px-5 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
-              onClick={(e) => {
-                const target = e.target as HTMLElement | null;
-                if (target?.closest("a, [data-filter-option='true']")) {
-                  setOpen(false);
-                }
-              }}
-            >
+            {/* Scrollable Filter Body */}
+            <div className="flex-1 overflow-y-auto px-5 py-5">
               {children}
+            </div>
+
+            {/* Pinned Bottom Apply Bar */}
+            <div className="shrink-0 bg-ivory px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(32,22,16,0.06)]">
+              <div className="flex items-center gap-2.5">
+                {hasActiveFilters && onReset && (
+                  <button
+                    type="button"
+                    onClick={onReset}
+                    className="rounded-[6px] bg-cream-light px-4 py-3 text-xs font-medium text-foreground ring-1 ring-taupe/40 hover:text-chocolate transition-colors cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="flex-1 rounded-[6px] bg-chocolate py-3 text-xs font-medium uppercase tracking-[0.14em] text-cream-light hover:bg-espresso transition-colors cursor-pointer"
+                >
+                  Apply ({totalCount})
+                </button>
+              </div>
             </div>
           </div>
         </div>

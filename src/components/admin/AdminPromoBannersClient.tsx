@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
@@ -14,10 +14,28 @@ import {
 import { updateDualPromoBannersAction } from "@/actions/admin-settings";
 import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
 import { CloudinaryImageUpload } from "@/components/admin/CloudinaryImageUpload";
-import { adminQueryKeys } from "@/lib/admin/queries";
+import { adminFetchers, adminQueryKeys } from "@/lib/admin/queries";
 import type { DualPromoBannerItem } from "@/lib/catalog";
 
 const MAX_PROMO_BANNERS = 2;
+const FIXED_PROMO_CTA_LABEL = "Shop Now";
+
+function extractCategorySlugFromHref(href: string): string {
+  const trimmed = href.trim();
+  const match = trimmed.match(/[?&]category=([^&#]+)/i);
+  if (match?.[1]) {
+    try {
+      return decodeURIComponent(match[1]).trim().toLowerCase();
+    } catch {
+      return match[1].trim().toLowerCase();
+    }
+  }
+  return "";
+}
+
+function buildCategoryHref(slug: string): string {
+  return slug ? `/shop?category=${encodeURIComponent(slug)}` : "/shop";
+}
 
 interface PromoFormDraft {
   id: string;
@@ -31,13 +49,14 @@ interface PromoFormDraft {
 }
 
 function toDraft(item: DualPromoBannerItem): PromoFormDraft {
+  const categorySlug = extractCategorySlugFromHref(item.ctaHref);
   return {
     id: item.id,
     titleText: item.titleLines.join("\n"),
     subtitle: item.subtitle,
     badge: item.badge ?? "",
-    ctaLabel: item.ctaLabel,
-    ctaHref: item.ctaHref,
+    ctaLabel: FIXED_PROMO_CTA_LABEL,
+    ctaHref: buildCategoryHref(categorySlug),
     imageUrl: item.imageUrl ?? "",
     imageAlt: item.imageAlt,
   };
@@ -49,8 +68,8 @@ function createEmptyDraft(): PromoFormDraft {
     titleText: "",
     subtitle: "",
     badge: "",
-    ctaLabel: "",
-    ctaHref: "",
+    ctaLabel: FIXED_PROMO_CTA_LABEL,
+    ctaHref: "/shop",
     imageUrl: "",
     imageAlt: "",
   };
@@ -76,6 +95,13 @@ export function AdminPromoBannersClient({
 }) {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
+  const { data: categoriesData } = useQuery({
+    queryKey: adminQueryKeys.categories(),
+    queryFn: adminFetchers.categories,
+  });
+  const activeCategories = (categoriesData?.categories ?? []).filter(
+    (c) => c.is_active
+  );
   const [promos, setPromos] = useState<DualPromoBannerItem[]>(() =>
     initialPromoBanners.slice(0, MAX_PROMO_BANNERS)
   );
@@ -584,35 +610,42 @@ export function AdminPromoBannersClient({
                   <input
                     id="promo-modal-cta-label"
                     type="text"
-                    value={draft.ctaLabel}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        ctaLabel: e.target.value,
-                      }))
-                    }
-                    placeholder="Enter button label"
-                    className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
+                    readOnly
+                    value={FIXED_PROMO_CTA_LABEL}
+                    className="w-full rounded-[5px] border border-border-strong/50 bg-ivory/70 px-3 py-2 text-xs text-muted cursor-not-allowed"
                   />
                 </div>
 
                 <div>
                   <label
-                    htmlFor="promo-modal-cta-href"
+                    htmlFor="promo-modal-category"
                     className="block text-xs font-medium mb-1"
                   >
-                    Button Link
+                    Category Link
                   </label>
-                  <input
-                    id="promo-modal-cta-href"
-                    type="text"
-                    value={draft.ctaHref}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, ctaHref: e.target.value }))
-                    }
-                    placeholder="Enter button link"
-                    className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
-                  />
+                  <select
+                    id="promo-modal-category"
+                    value={extractCategorySlugFromHref(draft.ctaHref)}
+                    onChange={(e) => {
+                      const slug = e.target.value;
+                      setDraft((prev) => ({
+                        ...prev,
+                        ctaLabel: FIXED_PROMO_CTA_LABEL,
+                        ctaHref: buildCategoryHref(slug),
+                      }));
+                    }}
+                    className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
+                  >
+                    <option value="">All Products (/shop)</option>
+                    {activeCategories.map((cat) => (
+                      <option key={cat.id} value={cat.slug}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-[11px] text-muted">
+                    Link: <span className="font-mono text-foreground/80">{draft.ctaHref || "/shop"}</span>
+                  </p>
                 </div>
               </div>
 

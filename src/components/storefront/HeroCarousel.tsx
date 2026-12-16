@@ -50,14 +50,19 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
         >
           {slides.map((slide, slideIdx) => {
             const hasMobileImage = Boolean(slide.mobileImageUrl);
-            const hasMobileTitle = (slide.mobileTitleLines?.length ?? 0) > 0;
-            const hasMobileSubtitle = Boolean(slide.mobileSubtitle?.trim());
-            const hasMobileCta = Boolean(slide.mobileCtaLabel?.trim());
-            const hasMobileConfig =
-              hasMobileImage ||
-              hasMobileTitle ||
-              hasMobileSubtitle ||
-              hasMobileCta;
+            const resolvedCtaHref =
+              slide.ctaHref?.trim().toLowerCase() === "/collections/new-arrivals"
+                ? "/shop?filter=new-arrivals"
+                : slide.ctaHref;
+            const mobileCtaLabel = slide.mobileCtaLabel?.trim() ?? "";
+            const hasMobileCta = Boolean(mobileCtaLabel);
+            const resolvedMobileCtaHref =
+              mobileCtaLabel.toLowerCase().includes("new arrival")
+                ? "/shop?filter=new-arrivals"
+                : mobileCtaLabel.toLowerCase().includes("shop all")
+                  ? "/shop"
+                  : resolvedCtaHref || "/shop";
+            const hasMobileConfig = hasMobileImage || hasMobileCta;
 
             const desktopTitle = slide.titleLines;
             const desktopSubtitle = slide.subtitle;
@@ -66,10 +71,6 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
               desktopTitle.length > 0 ||
               Boolean(desktopSubtitle) ||
               Boolean(desktopCta && slide.ctaHref);
-            const hasMobileContent =
-              hasMobileTitle ||
-              hasMobileSubtitle ||
-              Boolean(hasMobileCta && slide.ctaHref);
 
             const renderLines = (lines: string[]) =>
               lines.map((line, idx) => (
@@ -92,9 +93,7 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
                         src={slide.mobileImageUrl}
                         alt={
                           slide.imageAlt ||
-                          (hasMobileTitle
-                            ? slide.mobileTitleLines!.join(" ")
-                            : desktopTitle.join(" ")) ||
+                          desktopTitle.join(" ") ||
                           "Featured mobile banner"
                         }
                         fill
@@ -128,41 +127,19 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
                   </div>
                 )}
 
-                {/* Mobile-specific content when Mobile Responsive tab is configured */}
+                {/* Mobile-specific bottom-center button when Mobile Responsive tab is configured */}
                 {hasMobileConfig ? (
                   <>
-                    {hasMobileContent && (
-                      <div className="sm:hidden relative z-10 px-5 py-10 max-w-[72%]">
-                        {hasMobileTitle &&
-                          (slideIdx === 0 &&
-                          (!hasDesktopContent || desktopTitle.length === 0) ? (
-                            <h1 className="font-serif text-[30px] leading-[1.12] font-normal tracking-[-0.01em] text-foreground">
-                              {renderLines(slide.mobileTitleLines!)}
-                            </h1>
-                          ) : (
-                            <h2 className="font-serif text-[30px] leading-[1.12] font-normal tracking-[-0.01em] text-foreground">
-                              {renderLines(slide.mobileTitleLines!)}
-                            </h2>
-                          ))}
-
-                        {hasMobileSubtitle && (
-                          <p className="mt-3 text-[12.5px] leading-relaxed text-foreground/80 max-w-[230px]">
-                            {slide.mobileSubtitle}
-                          </p>
-                        )}
-
-                        {hasMobileCta && slide.ctaHref && (
-                          <div className="mt-5">
-                            <Link
-                              href={slide.ctaHref}
-                              tabIndex={slideIdx === safeIndex ? 0 : -1}
-                              className="inline-flex items-center gap-2 rounded-[5px] bg-chocolate px-4 py-2.5 text-[12px] font-medium text-cream-light hover:bg-espresso transition-colors"
-                            >
-                              <span>{slide.mobileCtaLabel}</span>
-                              <ArrowRight className="h-3.5 w-3.5" />
-                            </Link>
-                          </div>
-                        )}
+                    {hasMobileCta && (
+                      <div className="sm:hidden absolute bottom-5 left-1/2 -translate-x-1/2 z-20">
+                        <Link
+                          href={resolvedMobileCtaHref}
+                          tabIndex={slideIdx === safeIndex ? 0 : -1}
+                          className="inline-flex items-center gap-2 whitespace-nowrap rounded-[5px] bg-chocolate px-5 py-2.5 text-[12px] font-medium text-cream-light shadow-md hover:bg-espresso transition-colors"
+                        >
+                          <span>{mobileCtaLabel}</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
                       </div>
                     )}
 
@@ -188,7 +165,7 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
                         {desktopCta && slide.ctaHref && (
                           <div className="mt-7">
                             <Link
-                              href={slide.ctaHref}
+                              href={resolvedCtaHref}
                               tabIndex={slideIdx === safeIndex ? 0 : -1}
                               className="inline-flex items-center gap-2 rounded-[5px] bg-chocolate px-6 py-3 text-[13px] font-medium text-cream-light hover:bg-espresso transition-colors"
                             >
@@ -223,7 +200,7 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
                       {desktopCta && slide.ctaHref && (
                         <div className="mt-5 sm:mt-7">
                           <Link
-                            href={slide.ctaHref}
+                            href={resolvedCtaHref}
                             tabIndex={slideIdx === safeIndex ? 0 : -1}
                             className="inline-flex items-center gap-2 rounded-[5px] bg-chocolate px-4 py-2.5 sm:px-6 sm:py-3 text-[12px] sm:text-[13px] font-medium text-cream-light hover:bg-espresso transition-colors"
                           >
@@ -264,7 +241,7 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
             <div
               role="tablist"
               aria-label="Banner slides"
-              className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2"
+              className="hidden sm:flex absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 items-center gap-2"
             >
               {slides.map((slide, idx) => (
                 <button

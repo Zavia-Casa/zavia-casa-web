@@ -190,16 +190,14 @@ export function CartDrawer() {
             <p className="text-[11px] text-muted">
               Final shipping and totals are verified at checkout.
             </p>
-            <div>
-              <Link
-                href="/checkout"
-                onClick={closeDrawer}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#1B6B46] py-2.5 text-xs font-medium text-cream-light hover:bg-[#145335] transition-colors"
-              >
-                <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.8} />
-                <span>WhatsApp Order</span>
-              </Link>
-            </div>
+            <Link
+              href="/checkout"
+              onClick={closeDrawer}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-[5px] bg-[#1B6B46] py-3 text-xs sm:text-sm font-medium text-cream-light hover:bg-[#145335] transition-colors"
+            >
+              <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+              <span>WhatsApp Order</span>
+            </Link>
           </div>
         )}
       </aside>

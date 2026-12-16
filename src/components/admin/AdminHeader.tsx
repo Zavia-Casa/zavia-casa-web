@@ -3,9 +3,11 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, LogOut, User } from "lucide-react";
 import { adminSignOutAction } from "@/actions/auth";
 import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
+import { createClient } from "@/lib/supabase/client";
 
 interface AdminRouteMeta {
   section: string;
@@ -69,6 +71,7 @@ export function AdminHeader({
   actions,
 }: AdminHeaderProps) {
   const pathname = usePathname();
+  const queryClient = useQueryClient();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [isPending, startTransition] = useTransition();
   const inferred = resolveAdminRouteMeta(pathname);
@@ -77,6 +80,12 @@ export function AdminHeader({
 
   function handleConfirmSignOut() {
     startTransition(async () => {
+      try {
+        queryClient.clear();
+        await createClient().auth.signOut();
+      } catch {
+        // Ignore client sign-out error; server action clears session cookies.
+      }
       await adminSignOutAction();
     });
   }

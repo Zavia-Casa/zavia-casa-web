@@ -9,7 +9,6 @@ interface SitemapDynamicRecord {
 }
 
 async function getSitemapDynamicRecords(): Promise<{
-  collections: SitemapDynamicRecord[];
   products: SitemapDynamicRecord[];
 }> {
   "use cache";
@@ -18,26 +17,17 @@ async function getSitemapDynamicRecords(): Promise<{
 
   const supabase = createPublicAnonClient();
   if (!supabase) {
-    return { collections: [], products: [] };
+    return { products: [] };
   }
 
-  const [{ data: collections }, { data: products }] = await Promise.all([
-    supabase
-      .from("collections")
-      .select("slug, updated_at")
-      .eq("is_active", true)
-      .order("updated_at", { ascending: false })
-      .limit(1000),
-    supabase
-      .from("products")
-      .select("slug, updated_at")
-      .eq("is_active", true)
-      .order("updated_at", { ascending: false })
-      .limit(5000),
-  ]);
+  const { data: products } = await supabase
+    .from("products")
+    .select("slug, updated_at")
+    .eq("is_active", true)
+    .order("updated_at", { ascending: false })
+    .limit(5000);
 
   return {
-    collections: collections ?? [],
     products: products ?? [],
   };
 }
@@ -57,30 +47,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, changeFrequency: "daily", priority: 1.0 },
     { url: `${siteUrl}/shop`, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/collections`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/about`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${siteUrl}/contact`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${siteUrl}/privacy-policy`, changeFrequency: "yearly", priority: 0.3 },
   ];
 
-  const { collections, products } = await getSitemapDynamicRecords();
+  const { products } = await getSitemapDynamicRecords();
 
   const seenUrls = new Set<string>(staticRoutes.map((entry) => entry.url));
   const dynamicRoutes: MetadataRoute.Sitemap = [];
-
-  for (const c of collections) {
-    const slug = c.slug?.trim();
-    if (!slug) continue;
-    const url = `${siteUrl}/collections/${slug}`;
-    if (seenUrls.has(url)) continue;
-    seenUrls.add(url);
-    dynamicRoutes.push({
-      url,
-      lastModified: toSafeLastModified(c.updated_at),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    });
-  }
 
   for (const p of products) {
     const slug = p.slug?.trim();

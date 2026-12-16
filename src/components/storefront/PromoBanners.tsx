@@ -62,10 +62,10 @@ export async function NewArrivalsBanner() {
                   {featured.subtitle}
                 </p>
               )}
-              {featured.ctaLabel && featured.ctaHref && (
+              {featured.ctaLabel && (
                 <div className="mt-4">
                   <Link
-                    href={featured.ctaHref}
+                    href="/shop?filter=new-arrivals"
                     className="inline-flex items-center gap-2 rounded-[5px] bg-white px-5 py-2.5 text-[12.5px] sm:text-[13px] font-medium text-espresso hover:bg-ivory transition-colors"
                   >
                     <span>{featured.ctaLabel}</span>
@@ -164,14 +164,14 @@ export async function DualPromoBanners() {
                     {banner.badge}
                   </p>
                 )}
-                {banner.ctaLabel && banner.ctaHref && (
+                {banner.ctaHref && (
                   <div className="mt-4">
                     <Link
                       href={banner.ctaHref}
-                      aria-label={banner.ctaLabel}
+                      aria-label="Shop Now"
                       className="inline-flex items-center gap-2 rounded-[5px] bg-chocolate px-4 py-2 sm:px-5 sm:py-2.5 text-[12px] sm:text-[13px] font-medium text-cream-light hover:bg-espresso transition-colors"
                     >
-                      <span>{banner.ctaLabel}</span>
+                      <span>Shop Now</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
