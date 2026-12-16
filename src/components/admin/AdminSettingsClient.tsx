@@ -72,7 +72,6 @@ export function AdminSettingsClient({
     type: "ok" | "err";
     text: string;
   } | null>(null);
-
   const previewDigits = tryNormalizeWhatsAppNumber(whatsappNumber);
 
   function handleSaveShipping(e: React.FormEvent) {
@@ -154,7 +153,7 @@ export function AdminSettingsClient({
   }
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       {/* WhatsApp Order Configuration */}
       <form
         onSubmit={handleSaveWhatsApp}
@@ -288,7 +287,6 @@ export function AdminSettingsClient({
             </p>
           </div>
         </div>
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label

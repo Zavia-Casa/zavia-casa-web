@@ -165,21 +165,35 @@ export function ProductDetailClient({
 
     setError(null);
 
-    // If this variant is already in the cart with the exact quantity, avoid doubling it
+    // If this variant is already in the cart, just open the cart drawer
     if (isInCart) {
       openDrawer();
       return;
     }
 
-    setSubmitting("cart");
-    try {
-      await addItem(selectedVariant.id, Math.min(draftQuantity, maxQuantity));
-      openDrawer();
-    } catch {
-      setError("Unable to add this piece to your bag. Please try again.");
-    } finally {
-      setSubmitting(null);
-    }
+    const optimisticItem = {
+      variantId: selectedVariant.id,
+      productId: product.id,
+      productName: product.name,
+      productSlug: product.slug,
+      size: selectedVariant.size,
+      color: selectedVariant.color,
+      sku: selectedVariant.sku,
+      unitPricePaise: displayPricePaise,
+      compareAtPricePaise: displayCompareAtPaise,
+      imageUrl:
+        images[0]?.cloudinary_url ??
+        product.images[0]?.cloudinary_url ??
+        null,
+      stockQuantity: selectedVariant.stock_quantity,
+    };
+
+    void addItem(
+      selectedVariant.id,
+      Math.min(draftQuantity, maxQuantity),
+      optimisticItem
+    );
+    openDrawer();
   }
 
   function handleDirectWhatsAppOrder() {

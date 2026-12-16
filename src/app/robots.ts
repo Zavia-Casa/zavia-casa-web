@@ -11,7 +11,6 @@ export default function robots(): MetadataRoute.Robots {
         allow: [
           "/",
           "/shop",
-          "/collections",
           "/products",
           "/about",
           "/contact",
@@ -21,7 +20,6 @@ export default function robots(): MetadataRoute.Robots {
           "/admin",
           "/account",
           "/checkout",
-          "/cart",
           "/orders",
           "/api",
           "/auth",

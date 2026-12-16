@@ -24,6 +24,8 @@ interface GuestCartEntry {
   quantity: number;
 }
 
+export type OptimisticCartItemInput = Omit<CartLineItem, "quantity">;
+
 interface CartContextValue {
   items: CartLineItem[];
   subtotalPaise: number;
@@ -34,7 +36,11 @@ interface CartContextValue {
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
-  addItem: (variantId: string, quantity: number) => Promise<void>;
+  addItem: (
+    variantId: string,
+    quantity: number,
+    optimisticItem?: OptimisticCartItemInput
+  ) => Promise<void>;
   updateQuantity: (variantId: string, quantity: number) => Promise<void>;
   removeItem: (variantId: string) => Promise<void>;
   refreshCart: () => Promise<void>;
@@ -141,10 +147,39 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
   }, [syncCartFromServer]);
 
+  const applyOptimisticItems = useCallback((nextItems: CartLineItem[]) => {
+    setItems(nextItems);
+    setSubtotalPaise(
+      nextItems.reduce((sum, item) => sum + item.unitPricePaise * item.quantity, 0)
+    );
+  }, []);
+
   const addItem = useCallback(
-    async (variantId: string, quantity: number) => {
+    async (
+      variantId: string,
+      quantity: number,
+      optimisticItem?: OptimisticCartItemInput
+    ) => {
       const existing = items.find((i) => i.variantId === variantId);
-      const nextQty = Math.min((existing?.quantity ?? 0) + quantity, 20);
+      const maxAllowed = Math.min(
+        existing?.stockQuantity ?? optimisticItem?.stockQuantity ?? 20,
+        20
+      );
+      const nextQty = Math.min((existing?.quantity ?? 0) + quantity, maxAllowed);
+
+      // Optimistically update cart UI immediately
+      if (existing) {
+        applyOptimisticItems(
+          items.map((i) =>
+            i.variantId === variantId ? { ...i, quantity: nextQty } : i
+          )
+        );
+      } else if (optimisticItem) {
+        applyOptimisticItems([
+          ...items,
+          { ...optimisticItem, variantId, quantity: nextQty },
+        ]);
+      }
 
       if (isAuthenticated) {
         await upsertServerCartItemAction({ variantId, quantity: nextQty });
@@ -159,14 +194,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         writeGuestCart(guest);
       }
 
-      await refreshCart();
+      // Reconcile silently with authoritative server state
+      await syncCartFromServer();
     },
-    [isAuthenticated, items, refreshCart]
+    [applyOptimisticItems, isAuthenticated, items, syncCartFromServer]
   );
 
   const updateQuantity = useCallback(
     async (variantId: string, quantity: number) => {
       if (quantity <= 0) {
+        applyOptimisticItems(items.filter((i) => i.variantId !== variantId));
         if (isAuthenticated) {
           await removeServerCartItemAction({ variantId });
         } else {
@@ -177,6 +214,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         const clamped = Math.min(quantity, 20);
+        applyOptimisticItems(
+          items.map((i) =>
+            i.variantId === variantId ? { ...i, quantity: clamped } : i
+          )
+        );
         if (isAuthenticated) {
           await upsertServerCartItemAction({ variantId, quantity: clamped });
         } else {
@@ -187,22 +229,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      await refreshCart();
+      await syncCartFromServer();
     },
-    [isAuthenticated, refreshCart]
+    [applyOptimisticItems, isAuthenticated, items, syncCartFromServer]
   );
 
   const removeItem = useCallback(
     async (variantId: string) => {
+      applyOptimisticItems(items.filter((i) => i.variantId !== variantId));
       if (isAuthenticated) {
         await removeServerCartItemAction({ variantId });
       } else {
         const guest = readGuestCart().filter((g) => g.variantId !== variantId);
         writeGuestCart(guest);
       }
-      await refreshCart();
+      await syncCartFromServer();
     },
-    [isAuthenticated, refreshCart]
+    [applyOptimisticItems, isAuthenticated, items, syncCartFromServer]
   );
 
   const clearCartAfterOrder = useCallback(() => {

@@ -36,13 +36,44 @@ interface BannerFormDraft {
   mobileCtaLabel: string;
 }
 
+const HERO_CTA_PRESETS = [
+  { key: "shop-all", label: "Shop All", href: "/shop" },
+  {
+    key: "new-arrivals",
+    label: "New Arrivals",
+    href: "/shop?filter=new-arrivals",
+  },
+] as const;
+
+type HeroCtaPresetKey = "" | (typeof HERO_CTA_PRESETS)[number]["key"];
+
+function resolveHeroCtaPreset(
+  ctaLabel: string,
+  ctaHref: string
+): HeroCtaPresetKey {
+  const lowerHref = ctaHref.trim().toLowerCase();
+  const lowerLabel = ctaLabel.trim().toLowerCase();
+  if (
+    lowerHref.includes("new-arrivals") ||
+    lowerLabel.includes("new arrival")
+  ) {
+    return "new-arrivals";
+  }
+  if (lowerHref === "/shop" || lowerLabel.includes("shop all")) {
+    return "shop-all";
+  }
+  return "";
+}
+
 function toDraft(banner: HeroBannerConfig): BannerFormDraft {
+  const presetKey = resolveHeroCtaPreset(banner.ctaLabel, banner.ctaHref);
+  const preset = HERO_CTA_PRESETS.find((p) => p.key === presetKey);
   return {
     id: banner.id,
     titleText: banner.titleLines.join("\n"),
     subtitle: banner.subtitle,
-    ctaLabel: banner.ctaLabel,
-    ctaHref: banner.ctaHref,
+    ctaLabel: preset ? preset.label : banner.ctaLabel,
+    ctaHref: preset ? preset.href : banner.ctaHref,
     imageUrl: banner.imageUrl ?? "",
     imageAlt: banner.imageAlt,
     mobileImageUrl: banner.mobileImageUrl ?? "",
@@ -185,18 +216,9 @@ export function AdminBannersClient({
       .map((line) => line.trim())
       .filter(Boolean);
     const trimmedImageUrl = draft.imageUrl.trim();
-    const mobileTitleLines = draft.mobileTitleText
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
     const trimmedMobileImageUrl = draft.mobileImageUrl.trim();
 
-    if (
-      titleLines.length === 0 &&
-      !trimmedImageUrl &&
-      mobileTitleLines.length === 0 &&
-      !trimmedMobileImageUrl
-    ) {
+    if (titleLines.length === 0 && !trimmedImageUrl && !trimmedMobileImageUrl) {
       setModalError("Please add at least a banner image or a headline.");
       return;
     }
@@ -210,8 +232,8 @@ export function AdminBannersClient({
       imageUrl: trimmedImageUrl || null,
       imageAlt: draft.imageAlt.trim(),
       mobileImageUrl: trimmedMobileImageUrl || null,
-      mobileTitleLines,
-      mobileSubtitle: draft.mobileSubtitle.trim(),
+      mobileTitleLines: [],
+      mobileSubtitle: "",
       mobileCtaLabel: draft.mobileCtaLabel.trim(),
     };
 
@@ -640,24 +662,36 @@ export function AdminBannersClient({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label
-                        htmlFor="modal-banner-cta-label"
+                        htmlFor="modal-banner-cta-select"
                         className="block text-xs font-medium mb-1"
                       >
-                        Button Label
+                        Button
                       </label>
-                      <input
-                        id="modal-banner-cta-label"
-                        type="text"
-                        value={draft.ctaLabel}
-                        onChange={(e) =>
+                      <select
+                        id="modal-banner-cta-select"
+                        value={resolveHeroCtaPreset(
+                          draft.ctaLabel,
+                          draft.ctaHref
+                        )}
+                        onChange={(e) => {
+                          const selected = HERO_CTA_PRESETS.find(
+                            (p) => p.key === e.target.value
+                          );
                           setDraft((prev) => ({
                             ...prev,
-                            ctaLabel: e.target.value,
-                          }))
-                        }
-                        placeholder="Enter button label"
-                        className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
-                      />
+                            ctaLabel: selected ? selected.label : "",
+                            ctaHref: selected ? selected.href : "",
+                          }));
+                        }}
+                        className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
+                      >
+                        <option value="">No Button</option>
+                        {HERO_CTA_PRESETS.map((preset) => (
+                          <option key={preset.key} value={preset.key}>
+                            {preset.label}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     <div>
@@ -665,20 +699,15 @@ export function AdminBannersClient({
                         htmlFor="modal-banner-cta-href"
                         className="block text-xs font-medium mb-1"
                       >
-                        Button Link
+                        Button Link (Auto)
                       </label>
                       <input
                         id="modal-banner-cta-href"
                         type="text"
+                        readOnly
                         value={draft.ctaHref}
-                        onChange={(e) =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            ctaHref: e.target.value,
-                          }))
-                        }
-                        placeholder="e.g. /shop or /collections/new-arrivals"
-                        className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
+                        placeholder="Select a button option"
+                        className="w-full rounded-[5px] border border-border-strong/50 bg-ivory/70 px-3 py-2 text-xs text-muted cursor-not-allowed"
                       />
                     </div>
                   </div>
@@ -687,10 +716,8 @@ export function AdminBannersClient({
                 <div className="space-y-4">
                   <div className="rounded-[6px] bg-ivory/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[11.5px] text-muted">
-                      Optional image &amp; copy for mobile screens (&lt; 640px).
-                      When configured, mobile shows only the items entered in
-                      this tab (leaving text blank shows an image-only mobile
-                      banner).
+                      Optional image &amp; bottom-center button for mobile
+                      screens (&lt; 640px).
                     </p>
                     {draftHasMobile && (
                       <button
@@ -781,68 +808,32 @@ export function AdminBannersClient({
 
                   <div>
                     <label
-                      htmlFor="modal-banner-mobile-title"
+                      htmlFor="modal-banner-mobile-cta-select"
                       className="block text-xs font-medium mb-1"
                     >
-                      Mobile Headline (one line per break)
+                      Mobile Button (Bottom Center)
                     </label>
-                    <textarea
-                      id="modal-banner-mobile-title"
-                      rows={2}
-                      value={draft.mobileTitleText}
-                      onChange={(e) =>
+                    <select
+                      id="modal-banner-mobile-cta-select"
+                      value={resolveHeroCtaPreset(draft.mobileCtaLabel, "")}
+                      onChange={(e) => {
+                        const selected = HERO_CTA_PRESETS.find(
+                          (p) => p.key === e.target.value
+                        );
                         setDraft((prev) => ({
                           ...prev,
-                          mobileTitleText: e.target.value,
-                        }))
-                      }
-                      placeholder="Leave empty to use desktop headline"
-                      className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="modal-banner-mobile-subtitle"
-                      className="block text-xs font-medium mb-1"
+                          mobileCtaLabel: selected ? selected.label : "",
+                        }));
+                      }}
+                      className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs text-foreground"
                     >
-                      Mobile Subtitle
-                    </label>
-                    <textarea
-                      id="modal-banner-mobile-subtitle"
-                      rows={2}
-                      value={draft.mobileSubtitle}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          mobileSubtitle: e.target.value,
-                        }))
-                      }
-                      placeholder="Leave empty to use desktop subtitle"
-                      className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="modal-banner-mobile-cta-label"
-                      className="block text-xs font-medium mb-1"
-                    >
-                      Mobile Button Label
-                    </label>
-                    <input
-                      id="modal-banner-mobile-cta-label"
-                      type="text"
-                      value={draft.mobileCtaLabel}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          mobileCtaLabel: e.target.value,
-                        }))
-                      }
-                      placeholder="Leave empty to use desktop button label"
-                      className="w-full rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs"
-                    />
+                      <option value="">No Button</option>
+                      {HERO_CTA_PRESETS.map((preset) => (
+                        <option key={preset.key} value={preset.key}>
+                          {preset.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               )}

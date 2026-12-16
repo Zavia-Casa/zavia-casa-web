@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { prefetchAdminRoute } from "@/lib/admin/queries";
 import { adminSignOutAction } from "@/actions/auth";
+import { createClient } from "@/lib/supabase/client";
 import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
 import {
   LayoutDashboard,
@@ -81,6 +82,12 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
 
   function handleConfirmSignOut() {
     startTransition(async () => {
+      try {
+        queryClient.clear();
+        await createClient().auth.signOut();
+      } catch {
+        // Ignore client sign-out error; server action clears session cookies.
+      }
       await adminSignOutAction();
     });
   }

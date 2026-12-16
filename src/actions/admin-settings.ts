@@ -170,7 +170,6 @@ export async function updateWhatsAppConfigAction(input: {
     updateTag("whatsapp-config");
     revalidatePath("/admin/settings");
     revalidatePath("/checkout");
-    revalidatePath("/cart");
     revalidatePath("/shop");
     revalidatePath("/");
 
@@ -259,7 +258,7 @@ const dualPromoItemSchema = z
           val === "" ||
           (val.startsWith("/") && !val.startsWith("//")) ||
           val.startsWith("https://"),
-        "CTA link must be a relative path (e.g. /collections/summer-essentials) or an HTTPS URL."
+        "CTA link must be a relative path (e.g. /shop) or an HTTPS URL."
       ),
     imageUrl: z
       .string()

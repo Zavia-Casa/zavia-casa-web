@@ -20,6 +20,12 @@ export interface AdminOverviewData {
     payment_provider: string | null;
     created_at: string;
   }[];
+  recentSubscribers: {
+    id: string;
+    email: string;
+    status: string;
+    created_at: string;
+  }[];
 }
 
 export interface AdminOrdersFilters {

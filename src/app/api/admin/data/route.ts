@@ -62,6 +62,7 @@ export async function GET(request: NextRequest) {
           { count: pendingEmails },
           { data: paidOrders },
           { data: recentOrders },
+          { data: recentSubscribers },
         ] = await Promise.all([
           admin.from("orders").select("id", { count: "exact", head: true }),
           admin
@@ -95,6 +96,11 @@ export async function GET(request: NextRequest) {
             .select(
               "id, order_number, customer_name, total_paise, order_status, payment_status, created_at"
             )
+            .order("created_at", { ascending: false })
+            .limit(6),
+          admin
+            .from("newsletter_subscribers")
+            .select("id, email, status, created_at")
             .order("created_at", { ascending: false })
             .limit(6),
         ]);
@@ -132,6 +138,7 @@ export async function GET(request: NextRequest) {
               ...o,
               payment_provider: providerByOrder.get(o.id) ?? null,
             })),
+            recentSubscribers: recentSubscribers ?? [],
           },
         });
       }
