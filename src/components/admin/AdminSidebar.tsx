@@ -83,12 +83,17 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
   function handleConfirmSignOut() {
     startTransition(async () => {
       try {
+        await adminSignOutAction();
+      } catch {
+        // Ignore server action errors; client signOut and hard navigation still clear session.
+      }
+      try {
         queryClient.clear();
         await createClient().auth.signOut();
       } catch {
-        // Ignore client sign-out error; server action clears session cookies.
+        // Ignore client sign-out error.
       }
-      await adminSignOutAction();
+      window.location.replace("/admin/login");
     });
   }
 
