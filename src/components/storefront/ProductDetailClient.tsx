@@ -15,7 +15,6 @@ import {
 import type { CatalogProduct } from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import { useCart } from "@/components/storefront/CartProvider";
-import { buildDirectWhatsAppProductUrl } from "@/lib/whatsapp";
 import { cn, formatMoney } from "@/lib/utils";
 
 interface ProductDetailClientProps {
@@ -26,8 +25,6 @@ interface ProductDetailClientProps {
 
 export function ProductDetailClient({
   product,
-  whatsappNumber = null,
-  whatsappStoreNote = null,
 }: ProductDetailClientProps) {
   const router = useRouter();
   const { items, addItem, updateQuantity, openDrawer, shippingConfig } =
@@ -202,34 +199,35 @@ export function ProductDetailClient({
       return;
     }
 
-    if (!whatsappNumber) {
-      // Fallback to checkout if WhatsApp is not configured
-      router.push("/checkout");
-      return;
-    }
-
     setError(null);
     setSubmitting("buy");
 
-    const qty = displayedQuantity;
-    const productUrl =
-      typeof window !== "undefined"
-        ? `${window.location.origin}/products/${product.slug}`
-        : undefined;
+    if (!isInCart) {
+      const optimisticItem = {
+        variantId: selectedVariant.id,
+        productId: product.id,
+        productName: product.name,
+        productSlug: product.slug,
+        size: selectedVariant.size,
+        color: selectedVariant.color,
+        sku: selectedVariant.sku,
+        unitPricePaise: displayPricePaise,
+        compareAtPricePaise: displayCompareAtPaise,
+        imageUrl:
+          images[0]?.cloudinary_url ??
+          product.images[0]?.cloudinary_url ??
+          null,
+        stockQuantity: selectedVariant.stock_quantity,
+      };
 
-    const url = buildDirectWhatsAppProductUrl(whatsappNumber, {
-      productName: product.name,
-      productCode: product.product_code,
-      variantColor: selectedVariant.color,
-      variantSize: selectedVariant.size,
-      quantity: qty,
-      unitPricePaise: displayPricePaise,
-      totalPaise: displayPricePaise * qty,
-      productUrl,
-      storeNote: whatsappStoreNote,
-    });
+      void addItem(
+        selectedVariant.id,
+        Math.min(draftQuantity, maxQuantity),
+        optimisticItem
+      );
+    }
 
-    window.location.href = url;
+    router.push("/checkout");
   }
 
   const colorHexByName = useMemo(() => {
@@ -569,7 +567,7 @@ export function ProductDetailClient({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <button
             type="button"
-            disabled={!isAvailable || submitting !== null}
+            disabled={!isAvailable || submitting === "cart"}
             onClick={() => void handleAddToCart()}
             className="inline-flex items-center justify-center gap-2 rounded-[7px] bg-chocolate px-6 py-3.5 text-sm font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
