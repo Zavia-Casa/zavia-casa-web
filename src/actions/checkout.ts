@@ -4,7 +4,6 @@ import crypto from "crypto";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getAuthenticatedUser } from "@/lib/auth";
-import { requireServerVar } from "@/lib/env";
 import {
   actionError,
   actionSuccess,
@@ -30,7 +29,6 @@ export interface CreateOrderResult {
   shippingPaise: number;
   totalPaise: number;
   isGuest: boolean;
-  guestTrackingPath: string | null;
   whatsappUrl: string;
   whatsappNumberDisplay: string;
   whatsappMessage: string;
@@ -64,8 +62,21 @@ export interface GuestOrderDetails {
   }[];
 }
 
+function getGuestTrackingSecret(): string {
+  const configured = process.env.GUEST_TRACKING_SECRET?.trim();
+  if (configured && configured.length >= 32) {
+    return configured;
+  }
+  const fallbackBase =
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "zavia-casa-guest-tracking";
+  return crypto
+    .createHmac("sha256", "zavia-casa-guest-secret")
+    .update(fallbackBase)
+    .digest("hex");
+}
+
 function hashGuestToken(rawToken: string): string {
-  const secret = requireServerVar("GUEST_TRACKING_SECRET");
+  const secret = getGuestTrackingSecret();
   return crypto.createHmac("sha256", secret).update(rawToken).digest("hex");
 }
 
@@ -82,16 +93,6 @@ async function getClientIp(): Promise<string> {
     return forwarded.split(",")[0]?.trim() || "unknown";
   }
   return hdrs.get("x-real-ip") || "unknown";
-}
-
-async function getSiteOrigin(): Promise<string> {
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  }
-  const hdrs = await headers();
-  const host = hdrs.get("x-forwarded-host") || hdrs.get("host");
-  const proto = hdrs.get("x-forwarded-proto") || "https";
-  return host ? `${proto}://${host}` : "https://zaviacasa.com";
 }
 
 export async function createOrderAction(
@@ -162,13 +163,36 @@ export async function createOrderAction(
     const { data: itemRows } = await admin
       .from("order_items")
       .select(
-        "product_name, variant_color, variant_size, quantity, line_total_paise"
+        "product_id, product_name, variant_color, variant_size, quantity, line_total_paise"
       )
       .eq("order_id", orderResult.order_id);
+
+    const productIds = Array.from(
+      new Set(
+        (itemRows ?? [])
+          .map((row) => row.product_id)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+
+    const { data: productCodeRows } =
+      productIds.length > 0
+        ? await admin
+            .from("products")
+            .select("id, product_code")
+            .in("id", productIds)
+        : { data: [] };
+
+    const productCodeById = new Map(
+      (productCodeRows ?? []).map((p) => [p.id, p.product_code ?? null])
+    );
 
     const summaryItems: WhatsAppOrderItemSummary[] = (itemRows ?? []).map(
       (row) => ({
         productName: row.product_name,
+        productCode: row.product_id
+          ? (productCodeById.get(row.product_id) ?? null)
+          : null,
         variantColor: row.variant_color,
         variantSize: row.variant_size,
         quantity: row.quantity,
@@ -176,20 +200,11 @@ export async function createOrderAction(
       })
     );
 
-    const guestTrackingPath =
-      !orderResult.is_duplicate && rawGuestToken
-        ? `/orders/track?token=${encodeURIComponent(rawGuestToken)}`
-        : null;
-
-    const origin = await getSiteOrigin();
-    const absoluteTrackingUrl = guestTrackingPath
-      ? `${origin}${guestTrackingPath}`
-      : null;
-
     const whatsappMessage = buildWhatsAppOrderMessage({
       orderNumber: orderResult.order_number,
       customerName: parsed.fullName,
       customerPhone: parsed.phone,
+      customerEmail: parsed.email,
       addressLine1: parsed.addressLine1,
       landmark: parsed.landmark,
       city: parsed.city,
@@ -200,7 +215,6 @@ export async function createOrderAction(
       shippingPaise: orderResult.shipping_paise,
       totalPaise: orderResult.total_paise,
       items: summaryItems,
-      trackingUrl: absoluteTrackingUrl,
       storeNote: whatsappConfig.storeNote,
     });
 
@@ -215,7 +229,6 @@ export async function createOrderAction(
       shippingPaise: orderResult.shipping_paise,
       totalPaise: orderResult.total_paise,
       isGuest,
-      guestTrackingPath,
       whatsappUrl,
       whatsappNumberDisplay: formatWhatsAppDisplay(whatsappConfig.number),
       whatsappMessage,

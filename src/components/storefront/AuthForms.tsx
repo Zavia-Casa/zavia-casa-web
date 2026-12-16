@@ -46,8 +46,7 @@ export function LoginForm({
         redirectTo,
         result.data.redirectTo
       );
-      router.push(target);
-      router.refresh();
+      window.location.assign(target);
     });
   }
 

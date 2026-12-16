@@ -32,10 +32,19 @@ export const checkoutItemSchema = z.object({
   quantity: z.number().int().min(1).max(20),
 });
 
+export const optionalCheckoutEmailSchema = z
+  .string()
+  .optional()
+  .transform((v) => sanitizeText(v ?? "").toLowerCase())
+  .refine(
+    (v) => v === "" || emailSchema.safeParse(v).success,
+    "Please enter a valid email address"
+  );
+
 export const checkoutSchema = z.object({
   idempotencyKey: uuidSchema,
   fullName: sanitizedString(2, 100),
-  email: emailSchema,
+  email: optionalCheckoutEmailSchema,
   phone: indianPhoneSchema,
   addressLine1: sanitizedString(5, 250),
   landmark: z
@@ -46,13 +55,7 @@ export const checkoutSchema = z.object({
       return cleaned.length > 0 ? cleaned.slice(0, 150) : null;
     }),
   city: sanitizedString(2, 100),
-  district: z
-    .string()
-    .optional()
-    .transform((v) => {
-      const cleaned = v ? sanitizeText(v) : "";
-      return cleaned.length > 0 ? cleaned.slice(0, 100) : null;
-    }),
+  district: sanitizedString(2, 100),
   state: sanitizedString(2, 100),
   pinCode: indianPinCodeSchema,
   items: z.array(checkoutItemSchema).min(1, "Your cart is empty").max(50),

@@ -69,20 +69,20 @@ export default function AdminOverviewPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <section className="rounded-[8px] border border-border bg-cream-light p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-serif text-xl text-foreground">
+              <div className="flex items-center justify-between mb-3.5">
+                <h2 className="font-serif text-lg text-foreground">
                   Recent Orders
                 </h2>
                 <Link
                   href="/admin/orders"
-                  className="text-xs font-medium text-chocolate hover:underline"
+                  className="text-[11px] font-medium text-chocolate hover:underline"
                 >
                   View all orders
                 </Link>
               </div>
 
               {data.recentOrders.length === 0 ? (
-                <p className="text-sm text-muted py-6 text-center">
+                <p className="text-xs text-muted py-6 text-center">
                   No orders yet.
                 </p>
               ) : (
@@ -91,21 +91,21 @@ export default function AdminOverviewPage() {
                     <Link
                       key={order.id}
                       href={`/admin/orders/${order.id}`}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-ivory/50 px-2 -mx-2 rounded transition-colors"
+                      className="flex flex-wrap items-center justify-between gap-2.5 py-2.5 hover:bg-ivory/50 px-2 -mx-2 rounded transition-colors"
                     >
                       <div>
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium text-foreground">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-xs font-medium text-foreground">
                             {order.order_number}
                           </p>
                           {order.payment_provider === "whatsapp" && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10px] font-medium text-[#128C7E]">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#25D366]/15 px-1.5 py-0.5 text-[9.5px] font-medium text-[#128C7E]">
                               <MessageCircle className="h-2.5 w-2.5" />
                               <span>WhatsApp</span>
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-muted">
+                        <p className="mt-0.5 text-[11px] text-muted">
                           {order.customer_name} •{" "}
                           {new Date(order.created_at).toLocaleDateString(
                             "en-IN",
@@ -118,10 +118,10 @@ export default function AdminOverviewPage() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-medium text-foreground">
+                        <p className="text-xs font-medium text-foreground">
                           {formatMoney(order.total_paise, "INR")}
                         </p>
-                        <p className="text-[11px] uppercase tracking-wider text-muted">
+                        <p className="mt-0.5 text-[10px] uppercase tracking-wider text-muted">
                           {order.order_status.replaceAll("_", " ")} •{" "}
                           {order.payment_status}
                         </p>
@@ -133,20 +133,20 @@ export default function AdminOverviewPage() {
             </section>
 
             <section className="rounded-[8px] border border-border bg-cream-light p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-serif text-xl text-foreground">
+              <div className="flex items-center justify-between mb-3.5">
+                <h2 className="font-serif text-lg text-foreground">
                   New Newsletter
                 </h2>
                 <Link
                   href="/admin/newsletter"
-                  className="text-xs font-medium text-chocolate hover:underline"
+                  className="text-[11px] font-medium text-chocolate hover:underline"
                 >
                   View all subscribers
                 </Link>
               </div>
 
               {(data.recentSubscribers ?? []).length === 0 ? (
-                <p className="text-sm text-muted py-6 text-center">
+                <p className="text-xs text-muted py-6 text-center">
                   No newsletter subscribers yet.
                 </p>
               ) : (
@@ -154,20 +154,20 @@ export default function AdminOverviewPage() {
                   {data.recentSubscribers.map((sub) => (
                     <div
                       key={sub.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      className="flex flex-wrap items-center justify-between gap-2.5 py-2.5"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ivory text-chocolate">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ivory text-chocolate">
                           <Mail className="h-3.5 w-3.5" />
                         </span>
                         <div className="min-w-0">
                           <p
-                            className="text-sm font-medium text-foreground truncate"
+                            className="text-xs font-medium text-foreground truncate"
                             title={sub.email}
                           >
                             {sub.email}
                           </p>
-                          <p className="text-xs text-muted">
+                          <p className="mt-0.5 text-[11px] text-muted">
                             {new Date(sub.created_at).toLocaleDateString(
                               "en-IN",
                               {
@@ -182,8 +182,8 @@ export default function AdminOverviewPage() {
                       <span
                         className={
                           sub.status === "subscribed"
-                            ? "rounded-full bg-[#1B6B46]/12 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#1B6B46]"
-                            : "rounded-full bg-ivory px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted"
+                            ? "rounded-full bg-[#1B6B46]/12 px-2 py-0.5 text-[9.5px] font-medium uppercase tracking-wider text-[#1B6B46]"
+                            : "rounded-full bg-ivory px-2 py-0.5 text-[9.5px] font-medium uppercase tracking-wider text-muted"
                         }
                       >
                         {sub.status}

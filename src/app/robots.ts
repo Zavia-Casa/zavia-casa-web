@@ -1,15 +1,21 @@
 import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/env";
 
 export default function robots(): MetadataRoute.Robots {
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "https://zaviacasa.com";
+  const siteUrl = getSiteUrl();
 
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/shop", "/collections", "/products", "/about", "/contact"],
+        allow: [
+          "/",
+          "/shop",
+          "/products",
+          "/about",
+          "/contact",
+          "/privacy-policy",
+        ],
         disallow: [
           "/admin",
           "/account",

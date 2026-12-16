@@ -6,6 +6,7 @@ export interface WhatsAppConfig {
 
 export interface WhatsAppOrderItemSummary {
   productName: string;
+  productCode?: string | null;
   variantColor: string;
   variantSize: string;
   quantity: number;
@@ -16,6 +17,7 @@ export interface WhatsAppOrderMessageInput {
   orderNumber: string;
   customerName: string;
   customerPhone: string;
+  customerEmail?: string | null;
   addressLine1: string;
   landmark?: string | null;
   city: string;
@@ -26,7 +28,18 @@ export interface WhatsAppOrderMessageInput {
   shippingPaise: number;
   totalPaise: number;
   items: WhatsAppOrderItemSummary[];
-  trackingUrl?: string | null;
+  storeNote?: string | null;
+}
+
+export interface DirectWhatsAppProductInput {
+  productName: string;
+  productCode?: string | null;
+  variantColor: string;
+  variantSize: string;
+  quantity: number;
+  unitPricePaise: number;
+  totalPaise: number;
+  productUrl?: string | null;
   storeNote?: string | null;
 }
 
@@ -82,38 +95,43 @@ function formatInr(paise: number): string {
 export function buildWhatsAppOrderMessage(
   input: WhatsAppOrderMessageInput
 ): string {
-  const itemLines = input.items.map(
-    (item, index) =>
-      `${index + 1}. ${item.productName} (${item.variantColor} / ${item.variantSize}) x ${item.quantity} - ${formatInr(item.lineTotalPaise)}`
-  );
-
-  const addressParts = [
-    input.addressLine1,
-    input.landmark ? `Landmark: ${input.landmark}` : "",
-    [input.city, input.district].filter(Boolean).join(", "),
-    `${input.state} - ${input.postalCode}`,
-  ].filter(Boolean);
+  const itemLines = input.items.flatMap((item, index) => [
+    `${index + 1}. *${item.productName}*`,
+    ...(item.productCode?.trim() ? [`   Product Code: ${item.productCode.trim()}`] : []),
+    `   Color: ${item.variantColor} | Size: ${item.variantSize} | Qty: ${item.quantity}`,
+    `   Amount: ${formatInr(item.lineTotalPaise)}`,
+  ]);
 
   const lines: string[] = [
-    "*NEW ORDER - ZAVIA CASA*",
+    "*ZAVIA CASA — NEW WHATSAPP ORDER*",
     `Order ID: *#${input.orderNumber}*`,
     "",
-    "*Items:*",
+    "*Product Details:*",
     ...itemLines,
     "",
+    "*Order Summary:*",
     `Subtotal: ${formatInr(input.subtotalPaise)}`,
     `Shipping: ${input.shippingPaise === 0 ? "Free" : formatInr(input.shippingPaise)}`,
-    `*Order Total: ${formatInr(input.totalPaise)}*`,
+    `*Total Payable: ${formatInr(input.totalPaise)}*`,
     "",
-    "*Delivery Details:*",
+    "*Client Details:*",
     `Name: ${input.customerName}`,
-    `Phone: ${input.customerPhone}`,
-    `Address: ${addressParts.join(", ")}`,
+    `Mobile: ${input.customerPhone}`,
   ];
 
-  if (input.trackingUrl) {
-    lines.push("", `Track Order: ${input.trackingUrl}`);
+  if (input.customerEmail?.trim()) {
+    lines.push(`Email: ${input.customerEmail.trim()}`);
   }
+
+  lines.push(`Address: ${input.addressLine1}`);
+  if (input.landmark?.trim()) {
+    lines.push(`Landmark: ${input.landmark.trim()}`);
+  }
+  lines.push(
+    `City: ${input.city}${input.district?.trim() ? `, ${input.district.trim()}` : ""}`
+  );
+  lines.push(`State: ${input.state}`);
+  lines.push(`PIN Code: ${input.postalCode}`);
 
   if (input.storeNote?.trim()) {
     lines.push("", `Note: ${input.storeNote.trim()}`);
@@ -122,6 +140,52 @@ export function buildWhatsAppOrderMessage(
   lines.push("", "Please confirm my order and share payment details.");
 
   return lines.join("\n");
+}
+
+export function buildDirectWhatsAppProductMessage(
+  input: DirectWhatsAppProductInput
+): string {
+  const lines: string[] = [
+    "*ZAVIA CASA — PRODUCT ORDER*",
+    "",
+    `*${input.productName}*`,
+  ];
+
+  if (input.productCode?.trim()) {
+    lines.push(`Product Code: ${input.productCode.trim()}`);
+  }
+
+  lines.push(
+    `Color: ${input.variantColor} | Size: ${input.variantSize}`,
+    `Quantity: ${input.quantity}`,
+    `Price: ${formatInr(input.unitPricePaise)}`,
+    `*Total Amount: ${formatInr(input.totalPaise)}*`
+  );
+
+  if (input.productUrl?.trim()) {
+    lines.push(`Product Link: ${input.productUrl.trim()}`);
+  }
+
+  if (input.storeNote?.trim()) {
+    lines.push("", `Note: ${input.storeNote.trim()}`);
+  }
+
+  lines.push(
+    "",
+    "Hi, I would like to order this product. Please confirm availability and share payment details."
+  );
+
+  return lines.join("\n");
+}
+
+export function buildDirectWhatsAppProductUrl(
+  storeNumberDigits: string,
+  input: DirectWhatsAppProductInput
+): string {
+  return buildWhatsAppOrderUrl(
+    storeNumberDigits,
+    buildDirectWhatsAppProductMessage(input)
+  );
 }
 
 export function buildWhatsAppOrderUrl(

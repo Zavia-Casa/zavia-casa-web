@@ -37,6 +37,7 @@ export default function AdminSettingsPage() {
           initialWhatsappNumber={data.whatsappNumber}
           initialWhatsappEnabled={data.whatsappEnabled}
           initialWhatsappStoreNote={data.whatsappStoreNote}
+          initialBusinessDetails={data.businessDetails}
         />
       )}
     </div>

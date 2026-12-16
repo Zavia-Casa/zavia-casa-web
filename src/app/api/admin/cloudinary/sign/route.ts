@@ -7,6 +7,7 @@ import { toSafeErrorPayload } from "@/lib/errors";
 const signRequestSchema = z.object({
   folder: z.enum([
     "zavia-casa/products",
+    "zavia-casa/variants",
     "zavia-casa/categories",
     "zavia-casa/banners",
   ]),

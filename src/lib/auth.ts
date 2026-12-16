@@ -16,6 +16,7 @@ export const getAuthenticatedUser = cache(async (): Promise<User | null> => {
     return null;
   }
 
+  await connection();
   const supabase = await createClient();
   const {
     data: { user },
@@ -45,6 +46,7 @@ export async function requireAuthenticatedUser(): Promise<User> {
  * Memoized per server request via React.cache(); never trusts user_metadata or client claims.
  */
 export const isAdminUser = cache(async (userId?: string): Promise<boolean> => {
+  await connection();
   const supabase = await createClient();
   const targetUserId = userId ?? (await getAuthenticatedUser())?.id;
   if (!targetUserId) {

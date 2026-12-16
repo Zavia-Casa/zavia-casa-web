@@ -131,6 +131,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     (async () => {
       try {
+        const guestEntries = readGuestCart();
+        const hasAuthCookie =
+          typeof document !== "undefined" && document.cookie.includes("sb-");
+        if (guestEntries.length === 0 && !hasAuthCookie) {
+          return;
+        }
         await syncCartFromServer();
       } finally {
         if (active) setIsLoading(false);

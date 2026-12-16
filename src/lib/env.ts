@@ -17,6 +17,24 @@ const serverEnvSchema = z.object({
   CRON_SECRET: z.string().min(16, "CRON_SECRET must be at least 16 characters"),
 });
 
+export const OFFICIAL_SITE_URL = "https://zaviacasa.in";
+
+/**
+ * Returns the canonical HTTPS production site URL (never localhost or http://).
+ */
+export function getSiteUrl(): string {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
+  if (
+    raw &&
+    raw.startsWith("https://") &&
+    !raw.includes("localhost") &&
+    !raw.includes("127.0.0.1")
+  ) {
+    return raw.replace(/^https:\/\/www\./, "https://");
+  }
+  return OFFICIAL_SITE_URL;
+}
+
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 

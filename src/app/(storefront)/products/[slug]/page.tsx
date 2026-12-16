@@ -2,12 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { ProductDetailSkeleton } from "@/components/ui/Skeleton";
+import {
+  buildBreadcrumbListSchema,
+  buildProductSchema,
+} from "@/lib/schema";
+import { buildPageMetadata } from "@/lib/seo";
 import {
   getActiveProductBySlug,
   getRelatedProductsByCategory,
 } from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
+import { getWhatsAppConfig } from "@/lib/whatsapp-server";
 import { ProductDetailClient } from "@/components/storefront/ProductDetailClient";
 import { ProductCard } from "@/components/storefront/ProductCard";
 
@@ -22,25 +29,30 @@ export async function generateMetadata({
   const product = await getActiveProductBySlug(slug);
 
   if (!product) {
-    return { title: "Product Not Found" };
+    return {
+      title: "Product Not Found",
+      robots: { index: false, follow: false },
+    };
   }
 
   const image = optimizeCloudinaryUrl(product.images[0]?.cloudinary_url, 1200);
+  const description =
+    product.description?.trim() ||
+    `Shop ${product.name} at Zavia Casa. Crafted in warm neutrals and breathable fabrics.`;
 
-  return {
+  return buildPageMetadata({
     title: product.name,
-    description: product.description,
-    alternates: {
-      canonical: `/products/${product.slug}`,
-    },
-    openGraph: {
-      type: "website",
-      title: product.name,
-      description: product.description,
-      url: `/products/${product.slug}`,
-      images: image ? [{ url: image, alt: product.name }] : undefined,
-    },
-  };
+    description,
+    path: `/products/${product.slug}`,
+    image: image
+      ? {
+          url: image,
+          alt: product.images[0]?.alt_text || product.name,
+          width: 1200,
+          height: 1500,
+        }
+      : null,
+  });
 }
 
 async function ProductDetailContent({
@@ -55,43 +67,28 @@ async function ProductDetailContent({
     notFound();
   }
 
-  const relatedProducts = product.category_id
-    ? await getRelatedProductsByCategory(product.category_id, product.id, 4)
-    : [];
-
-  const inStock = product.variants.some(
-    (v) => v.is_active && v.stock_quantity > 0
-  );
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "https://zaviacasa.com";
-
-  const productJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    description: product.description,
-    image: product.images.map((i) => i.cloudinary_url),
-    offers: {
-      "@type": "Offer",
-      url: `${siteUrl}/products/${product.slug}`,
-      priceCurrency: "INR",
-      price: (product.price_paise / 100).toFixed(2),
-      availability: inStock
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
-    },
-  };
+  const [relatedProducts, whatsappConfig] = await Promise.all([
+    product.category_id
+      ? getRelatedProductsByCategory(product.category_id, product.id, 4)
+      : Promise.resolve([]),
+    getWhatsAppConfig(),
+  ]);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c"),
-        }}
+      <JsonLd
+        data={buildBreadcrumbListSchema([
+          { name: "Home", path: "/" },
+          { name: "Shop", path: "/shop" },
+          { name: product.name, path: `/products/${product.slug}` },
+        ])}
       />
-      <ProductDetailClient product={product} />
+      <JsonLd data={buildProductSchema(product)} />
+      <ProductDetailClient
+        product={product}
+        whatsappNumber={whatsappConfig?.enabled ? whatsappConfig.number : null}
+        whatsappStoreNote={whatsappConfig?.storeNote ?? null}
+      />
 
       {relatedProducts.length > 0 && (
         <section

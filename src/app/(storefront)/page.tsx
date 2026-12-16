@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { getHeroBannersConfig } from "@/lib/catalog";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
+import { buildBreadcrumbListSchema } from "@/lib/schema";
+import { buildPageMetadata } from "@/lib/seo";
 import { HeroSection } from "@/components/storefront/HeroSection";
 import { CategorySection } from "@/components/storefront/CategorySection";
 import {
@@ -18,9 +24,28 @@ import {
   NewArrivalsSectionSkeleton,
 } from "@/components/ui/Skeleton";
 
+export async function generateMetadata(): Promise<Metadata> {
+  const banners = await getHeroBannersConfig();
+  const heroImage = optimizeCloudinaryUrl(banners[0]?.imageUrl, 1200);
+
+  return buildPageMetadata({
+    absoluteTitle: "ZAVIA CASA — Fashion & Intimates",
+    description:
+      "Explore Zavia Casa hijabs, shawls, innerwear, nightwear, tops, and co-ord sets crafted in warm neutrals and breathable fabrics.",
+    path: "/",
+    image: heroImage
+      ? {
+          url: heroImage,
+          alt: banners[0]?.imageAlt || "ZAVIA CASA — Fashion & Intimates",
+        }
+      : null,
+  });
+}
+
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={buildBreadcrumbListSchema([{ name: "Home", path: "/" }])} />
       <Suspense fallback={<HeroSectionSkeleton />}>
         <HeroSection />
       </Suspense>

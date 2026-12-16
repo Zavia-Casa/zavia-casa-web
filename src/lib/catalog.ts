@@ -56,6 +56,7 @@ export interface CatalogProduct {
   category_id: string | null;
   name: string;
   slug: string;
+  product_code?: string | null;
   description: string;
   price_paise: number;
   compare_at_price_paise: number | null;
@@ -72,11 +73,23 @@ export interface CatalogProduct {
  * 2. General product images (Single Product mode).
  * 3. First variant with images (fallback when all variants are out of stock).
  */
+const PRODUCT_SELECT_WITH_CODE =
+  "id, category_id, name, slug, product_code, description, price_paise, compare_at_price_paise, is_featured, created_at";
+const PRODUCT_SELECT_LEGACY =
+  "id, category_id, name, slug, description, price_paise, compare_at_price_paise, is_featured, created_at";
+
+function isMissingProductCodeColumnError(
+  error: { message?: string } | null
+): boolean {
+  return Boolean(error?.message && error.message.includes("product_code"));
+}
+
 type RawCatalogProductRow = {
   id: string;
   category_id: string | null;
   name: string;
   slug: string;
+  product_code?: string | null;
   description: string;
   price_paise: number;
   compare_at_price_paise: number | null;
@@ -192,6 +205,10 @@ export interface HeroBannerConfig {
   ctaHref: string;
   imageUrl: string | null;
   imageAlt: string;
+  mobileImageUrl?: string | null;
+  mobileTitleLines?: string[];
+  mobileSubtitle?: string;
+  mobileCtaLabel?: string;
 }
 
 export interface FeaturedPromoBanner {
@@ -245,11 +262,20 @@ export interface FooterSocialLinks {
   youtube: string | null;
 }
 
+export interface FooterBusinessDetails {
+  address: string;
+  phone: string;
+  email: string;
+  hours: string;
+  mapUrl: string;
+}
+
 export interface FooterConfig {
   tagline: string;
   copyright: string;
   socialLinks: FooterSocialLinks;
   columns: FooterColumn[];
+  businessDetails: FooterBusinessDetails;
 }
 
 export interface AboutPagePillar {
@@ -369,11 +395,44 @@ function parseSingleHeroBanner(
       ? value.image_url
       : null;
   const imageAlt = typeof value.image_alt === "string" ? value.image_alt : "";
+  const mobileImageUrl =
+    typeof value.mobile_image_url === "string" && value.mobile_image_url.trim()
+      ? value.mobile_image_url
+      : null;
+  const mobileTitleLines = Array.isArray(value.mobile_title_lines)
+    ? value.mobile_title_lines.filter(
+        (line): line is string =>
+          typeof line === "string" && line.trim().length > 0
+      )
+    : [];
+  const mobileSubtitle =
+    typeof value.mobile_subtitle === "string" ? value.mobile_subtitle : "";
+  const mobileCtaLabel =
+    typeof value.mobile_cta_label === "string" ? value.mobile_cta_label : "";
   const id =
     typeof value.id === "string" && value.id.trim() ? value.id : fallbackId;
 
-  if (titleLines.length === 0 && !imageUrl) return null;
-  return { id, titleLines, subtitle, ctaLabel, ctaHref, imageUrl, imageAlt };
+  if (
+    titleLines.length === 0 &&
+    !imageUrl &&
+    mobileTitleLines.length === 0 &&
+    !mobileImageUrl
+  ) {
+    return null;
+  }
+  return {
+    id,
+    titleLines,
+    subtitle,
+    ctaLabel,
+    ctaHref,
+    imageUrl,
+    imageAlt,
+    mobileImageUrl,
+    mobileTitleLines,
+    mobileSubtitle,
+    mobileCtaLabel,
+  };
 }
 
 export function parseHeroBannersRecord(raw: unknown): HeroBannerConfig[] {
@@ -398,6 +457,7 @@ export function parseHeroBannersRecord(raw: unknown): HeroBannerConfig[] {
 export async function getHeroBannersConfig(): Promise<HeroBannerConfig[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag("catalog");
 
   const value = await getSiteSettingRecord("hero_banner");
   if (!value) return [];
@@ -481,9 +541,27 @@ export async function getInstagramGalleryConfig(): Promise<InstagramGalleryConfi
   return { handle, url, items };
 }
 
+export function parseFooterBusinessDetails(
+  raw: unknown
+): FooterBusinessDetails {
+  const record =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+
+  return {
+    address: typeof record.address === "string" ? record.address.trim() : "",
+    phone: typeof record.phone === "string" ? record.phone.trim() : "",
+    email: typeof record.email === "string" ? record.email.trim() : "",
+    hours: typeof record.hours === "string" ? record.hours.trim() : "",
+    mapUrl: typeof record.map_url === "string" ? record.map_url.trim() : "",
+  };
+}
+
 export async function getFooterConfig(): Promise<FooterConfig | null> {
   "use cache";
   cacheLife("minutes");
+  cacheTag("settings");
 
   const value = await getSiteSettingRecord("footer_config");
   if (!value) return null;
@@ -523,7 +601,9 @@ export async function getFooterConfig(): Promise<FooterConfig | null> {
         .filter((col) => col.title.trim().length > 0 && col.links.length > 0)
     : [];
 
-  return { tagline, copyright, socialLinks, columns };
+  const businessDetails = parseFooterBusinessDetails(value.business_details);
+
+  return { tagline, copyright, socialLinks, columns, businessDetails };
 }
 
 export async function getAboutPageConfig(): Promise<AboutPageConfig | null> {
@@ -821,67 +901,79 @@ export async function queryActiveProducts(
     }
   }
 
-  let query = supabase
-    .from("products")
-    .select(
-      "id, category_id, name, slug, description, price_paise, compare_at_price_paise, is_featured, created_at",
-      { count: "exact" }
-    )
-    .eq("is_active", true);
-
-  if (categoryIdFilter) {
-    query = query.eq("category_id", categoryIdFilter);
-  }
-
-  if (productIdsFilter) {
-    query = query.in("id", productIdsFilter);
-  }
-
-  if (options.featuredOnly) {
-    query = query.eq("is_featured", true);
-  }
-
-  if (typeof options.minPricePaise === "number" && options.minPricePaise >= 0) {
-    query = query.gte("price_paise", options.minPricePaise);
-  }
-
-  if (typeof options.maxPricePaise === "number" && options.maxPricePaise >= 0) {
-    query = query.lte("price_paise", options.maxPricePaise);
-  }
-
-  if (options.search && options.search.trim().length > 0) {
-    const safeSearch = options.search
-      .trim()
-      .replace(/[%_,]/g, " ")
-      .slice(0, 80);
-    query = query.or(
-      `name.ilike.%${safeSearch}%,description.ilike.%${safeSearch}%`
-    );
-  }
-
-  switch (options.sort) {
-    case "price_asc":
-      query = query.order("price_paise", { ascending: true });
-      break;
-    case "price_desc":
-      query = query.order("price_paise", { ascending: false });
-      break;
-    case "featured":
-      query = query
-        .order("is_featured", { ascending: false })
-        .order("created_at", { ascending: false });
-      break;
-    case "newest":
-    default:
-      query = query.order("created_at", { ascending: false });
-      break;
-  }
-
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
-  query = query.range(from, to);
 
-  const { data: products, count } = await query;
+  const runProductQuery = (includeProductCode: boolean) => {
+    let query = supabase
+      .from("products")
+      .select(
+        includeProductCode ? PRODUCT_SELECT_WITH_CODE : PRODUCT_SELECT_LEGACY,
+        { count: "exact" }
+      )
+      .eq("is_active", true);
+
+    if (categoryIdFilter) {
+      query = query.eq("category_id", categoryIdFilter);
+    }
+
+    if (productIdsFilter) {
+      query = query.in("id", productIdsFilter);
+    }
+
+    if (options.featuredOnly) {
+      query = query.eq("is_featured", true);
+    }
+
+    if (typeof options.minPricePaise === "number" && options.minPricePaise >= 0) {
+      query = query.gte("price_paise", options.minPricePaise);
+    }
+
+    if (typeof options.maxPricePaise === "number" && options.maxPricePaise >= 0) {
+      query = query.lte("price_paise", options.maxPricePaise);
+    }
+
+    if (options.search && options.search.trim().length > 0) {
+      const safeSearch = options.search
+        .trim()
+        .replace(/[%_,]/g, " ")
+        .slice(0, 80);
+      query = query.or(
+        includeProductCode
+          ? `name.ilike.%${safeSearch}%,description.ilike.%${safeSearch}%,product_code.ilike.%${safeSearch}%`
+          : `name.ilike.%${safeSearch}%,description.ilike.%${safeSearch}%`
+      );
+    }
+
+    switch (options.sort) {
+      case "price_asc":
+        query = query.order("price_paise", { ascending: true });
+        break;
+      case "price_desc":
+        query = query.order("price_paise", { ascending: false });
+        break;
+      case "featured":
+        query = query
+          .order("is_featured", { ascending: false })
+          .order("created_at", { ascending: false });
+        break;
+      case "newest":
+      default:
+        query = query.order("created_at", { ascending: false });
+        break;
+    }
+
+    return query.range(from, to);
+  };
+
+  const primary = await runProductQuery(true);
+  let products = primary.data as unknown as RawCatalogProductRow[] | null;
+  let count = primary.count;
+  if (isMissingProductCodeColumnError(primary.error)) {
+    const fallback = await runProductQuery(false);
+    products = fallback.data as unknown as RawCatalogProductRow[] | null;
+    count = fallback.count;
+  }
 
   if (!products || products.length === 0) {
     return { items: [], total: count ?? 0, page, pageSize, hasMore: false };
@@ -906,14 +998,23 @@ export async function getAllActiveCatalogProducts(): Promise<CatalogProduct[]> {
   const supabase = createPublicAnonClient();
   if (!supabase) return [];
 
-  const { data: products } = await supabase
+  const primary = await supabase
     .from("products")
-    .select(
-      "id, category_id, name, slug, description, price_paise, compare_at_price_paise, is_featured, created_at"
-    )
+    .select(PRODUCT_SELECT_WITH_CODE)
     .eq("is_active", true)
     .order("created_at", { ascending: false })
     .limit(500);
+
+  let products = primary.data as unknown as RawCatalogProductRow[] | null;
+  if (isMissingProductCodeColumnError(primary.error)) {
+    const fallback = await supabase
+      .from("products")
+      .select(PRODUCT_SELECT_LEGACY)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    products = fallback.data as unknown as RawCatalogProductRow[] | null;
+  }
 
   if (!products || products.length === 0) return [];
   return hydrateCatalogProducts(supabase, products);
@@ -929,14 +1030,23 @@ export async function getActiveProductBySlug(
   const supabase = createPublicAnonClient();
   if (!supabase) return null;
 
-  const { data: product } = await supabase
+  const primary = await supabase
     .from("products")
-    .select(
-      "id, category_id, name, slug, description, price_paise, compare_at_price_paise, is_featured, created_at"
-    )
+    .select(PRODUCT_SELECT_WITH_CODE)
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
+
+  let product = primary.data as unknown as RawCatalogProductRow | null;
+  if (isMissingProductCodeColumnError(primary.error)) {
+    const fallback = await supabase
+      .from("products")
+      .select(PRODUCT_SELECT_LEGACY)
+      .eq("slug", slug)
+      .eq("is_active", true)
+      .maybeSingle();
+    product = fallback.data as unknown as RawCatalogProductRow | null;
+  }
 
   if (!product) return null;
 
@@ -1012,16 +1122,27 @@ export async function getRelatedProductsByCategory(
   const supabase = createPublicAnonClient();
   if (!supabase || !categoryId) return [];
 
-  const { data: products } = await supabase
+  const primary = await supabase
     .from("products")
-    .select(
-      "id, category_id, name, slug, description, price_paise, compare_at_price_paise, is_featured, created_at"
-    )
+    .select(PRODUCT_SELECT_WITH_CODE)
     .eq("is_active", true)
     .eq("category_id", categoryId)
     .neq("id", excludeProductId)
     .order("created_at", { ascending: false })
     .limit(limit);
+
+  let products = primary.data as unknown as RawCatalogProductRow[] | null;
+  if (isMissingProductCodeColumnError(primary.error)) {
+    const fallback = await supabase
+      .from("products")
+      .select(PRODUCT_SELECT_LEGACY)
+      .eq("is_active", true)
+      .eq("category_id", categoryId)
+      .neq("id", excludeProductId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    products = fallback.data as unknown as RawCatalogProductRow[] | null;
+  }
 
   if (!products || products.length === 0) return [];
   return hydrateCatalogProducts(supabase, products);

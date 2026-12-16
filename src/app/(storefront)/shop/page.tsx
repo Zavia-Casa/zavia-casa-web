@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildBreadcrumbListSchema } from "@/lib/schema";
+import { buildPageMetadata } from "@/lib/seo";
 import { ShopCatalogSkeleton } from "@/components/ui/Skeleton";
 import {
   getActiveCategories,
@@ -10,11 +13,12 @@ import {
 } from "@/lib/catalog";
 import { ShopCatalogClient } from "@/components/storefront/ShopCatalogClient";
 
-export const metadata: Metadata = {
-  title: "Shop All",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Shop All Women's Fashion & Intimates",
   description:
-    "Explore Zavia Casa hijabs, innerwear, nightwear, tops, co-ord sets, and accessories.",
-};
+    "Browse Zavia Casa hijabs, shawls, innerwear, nightwear, tops, tunics, and co-ord sets crafted in breathable fabrics and warm neutrals.",
+  path: "/shop",
+});
 
 async function ShopCatalogLoader() {
   const [categories, availableSizes, products, promoBanners, heroBanners] =
@@ -42,6 +46,12 @@ async function ShopCatalogLoader() {
 export default function ShopPage() {
   return (
     <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+      <JsonLd
+        data={buildBreadcrumbListSchema([
+          { name: "Home", path: "/" },
+          { name: "Shop", path: "/shop" },
+        ])}
+      />
       <Suspense fallback={<ShopCatalogSkeleton />}>
         <ShopCatalogLoader />
       </Suspense>

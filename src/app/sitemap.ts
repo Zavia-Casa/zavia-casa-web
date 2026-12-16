@@ -1,52 +1,75 @@
 import type { MetadataRoute } from "next";
+import { cacheLife, cacheTag } from "next/cache";
+import { getSiteUrl } from "@/lib/env";
 import { createPublicAnonClient } from "@/lib/supabase/public";
 
+interface SitemapDynamicRecord {
+  slug: string;
+  updated_at: string | null;
+}
+
+async function getSitemapDynamicRecords(): Promise<{
+  products: SitemapDynamicRecord[];
+}> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("catalog");
+
+  const supabase = createPublicAnonClient();
+  if (!supabase) {
+    return { products: [] };
+  }
+
+  const { data: products } = await supabase
+    .from("products")
+    .select("slug, updated_at")
+    .eq("is_active", true)
+    .order("updated_at", { ascending: false })
+    .limit(5000);
+
+  return {
+    products: products ?? [],
+  };
+}
+
+function toSafeLastModified(raw: string | null | undefined): Date | undefined {
+  if (!raw) return undefined;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  // Never emit arbitrary future modification dates
+  if (parsed.getTime() > Date.now()) return undefined;
+  return parsed;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "https://zaviacasa.com";
+  const siteUrl = getSiteUrl();
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, changeFrequency: "daily", priority: 1.0 },
     { url: `${siteUrl}/shop`, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/collections`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/about`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${siteUrl}/contact`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${siteUrl}/privacy-policy`, changeFrequency: "yearly", priority: 0.3 },
   ];
 
-  const supabase = createPublicAnonClient();
-  if (!supabase) {
-    return staticRoutes;
+  const { products } = await getSitemapDynamicRecords();
+
+  const seenUrls = new Set<string>(staticRoutes.map((entry) => entry.url));
+  const dynamicRoutes: MetadataRoute.Sitemap = [];
+
+  for (const p of products) {
+    const slug = p.slug?.trim();
+    if (!slug) continue;
+    const url = `${siteUrl}/products/${slug}`;
+    if (seenUrls.has(url)) continue;
+    seenUrls.add(url);
+    dynamicRoutes.push({
+      url,
+      lastModified: toSafeLastModified(p.updated_at),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    });
   }
 
-  const [{ data: collections }, { data: products }] = await Promise.all([
-    supabase
-      .from("collections")
-      .select("slug, updated_at")
-      .eq("is_active", true)
-      .limit(100),
-    supabase
-      .from("products")
-      .select("slug, updated_at")
-      .eq("is_active", true)
-      .limit(500),
-  ]);
-
-  const collectionRoutes: MetadataRoute.Sitemap = (collections ?? []).map(
-    (c) => ({
-      url: `${siteUrl}/collections/${c.slug}`,
-      lastModified: c.updated_at,
-      changeFrequency: "weekly",
-      priority: 0.7,
-    })
-  );
-
-  const productRoutes: MetadataRoute.Sitemap = (products ?? []).map((p) => ({
-    url: `${siteUrl}/products/${p.slug}`,
-    lastModified: p.updated_at,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
-
-  return [...staticRoutes, ...collectionRoutes, ...productRoutes];
+  return [...staticRoutes, ...dynamicRoutes];
 }

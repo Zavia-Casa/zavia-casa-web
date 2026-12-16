@@ -1,14 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import type {
   CatalogCategory,
   CatalogProduct,
   ProductSortOption,
 } from "@/lib/catalog";
-import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ShopMobileFilterDrawer } from "@/components/storefront/ShopMobileFilterDrawer";
 import { cn } from "@/lib/utils";
@@ -71,7 +70,6 @@ export function ShopCatalogClient({
   categories,
   availableSizes,
   products,
-  defaultBannerImageUrl,
 }: ShopCatalogClientProps) {
   const searchParams = useSearchParams();
   const searchKey = searchParams.toString();
@@ -92,9 +90,13 @@ export function ShopCatalogClient({
   const [featuredOnly, setFeaturedOnly] = useState<boolean>(
     () => searchParams.get("featured") === "true"
   );
+  const [newArrivalsOnly, setNewArrivalsOnly] = useState<boolean>(
+    () => searchParams.get("filter") === "new-arrivals"
+  );
   const [page, setPage] = useState<number>(() =>
     Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1)
   );
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
 
   // Sync filter state whenever navigation updates URL query params (e.g. clicking a category from Header/Home/Footer)
   if (searchKey !== prevSearchKey) {
@@ -108,6 +110,7 @@ export function ShopCatalogClient({
     );
     setActiveSize(searchParams.get("size")?.trim() || "all");
     setFeaturedOnly(searchParams.get("featured") === "true");
+    setNewArrivalsOnly(searchParams.get("filter") === "new-arrivals");
     setPage(
       Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1)
     );
@@ -119,10 +122,12 @@ export function ShopCatalogClient({
     price: string;
     size: string;
     featured: boolean;
+    newArrivals: boolean;
     page: number;
   }) {
     if (typeof window === "undefined") return;
     const sp = new URLSearchParams();
+    if (next.newArrivals) sp.set("filter", "new-arrivals");
     if (next.category && next.category !== "all") sp.set("category", next.category);
     if (next.sort && next.sort !== "newest") sp.set("sort", next.sort);
     if (next.price && next.price !== "all") sp.set("price", next.price);
@@ -139,6 +144,7 @@ export function ShopCatalogClient({
     price?: string;
     size?: string;
     featured?: boolean;
+    newArrivals?: boolean;
     page?: number;
   }) {
     const next = {
@@ -147,6 +153,8 @@ export function ShopCatalogClient({
       price: patch.price !== undefined ? patch.price : activePriceKey,
       size: patch.size !== undefined ? patch.size : activeSize,
       featured: patch.featured !== undefined ? patch.featured : featuredOnly,
+      newArrivals:
+        patch.newArrivals !== undefined ? patch.newArrivals : newArrivalsOnly,
       page: patch.page !== undefined ? patch.page : 1,
     };
 
@@ -155,6 +163,7 @@ export function ShopCatalogClient({
     setActivePriceKey(next.price);
     setActiveSize(next.size);
     setFeaturedOnly(next.featured);
+    setNewArrivalsOnly(next.newArrivals);
     setPage(next.page);
     syncUrl(next);
   }
@@ -166,6 +175,7 @@ export function ShopCatalogClient({
       price: "all",
       size: "all",
       featured: false,
+      newArrivals: false,
       page: 1,
     });
   }
@@ -249,59 +259,89 @@ export function ShopCatalogClient({
     return filteredProducts.slice(start, start + PAGE_SIZE);
   }, [filteredProducts, safePage]);
 
-  const bannerImageUrl = optimizeCloudinaryUrl(
-    activeCategoryObj?.image_url ?? defaultBannerImageUrl,
-    1600
-  );
-
   const hasActiveFilters =
     activeCategory !== "all" ||
     activePriceKey !== "all" ||
     activeSize !== "all" ||
     featuredOnly ||
+    newArrivalsOnly ||
     activeSort !== "newest";
 
   const filterPanelContent = (
     <div className="space-y-5">
-      {/* 1. Categories Filter */}
+      {/* 1. Categories Filter (Collapsible inline dropdown on mobile, always open on desktop) */}
       <div>
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted mb-2.5">
           Categories
         </h2>
-        <ul className="space-y-1">
-          <li>
-            <button
-              type="button"
-              data-filter-option="true"
-              onClick={() => applyFilters({ category: "all", page: 1 })}
-              className={cn(
-                "w-full text-left flex items-center justify-between rounded-[5px] px-3 py-1.5 text-xs transition-colors",
-                activeCategory === "all"
-                  ? "bg-chocolate text-cream-light font-medium"
-                  : "text-foreground/85 hover:bg-cream-light hover:text-chocolate"
-              )}
-            >
-              <span>All Products</span>
-            </button>
-          </li>
-          {categories.map((cat) => (
-            <li key={cat.id}>
-              <button
-                type="button"
-                data-filter-option="true"
-                onClick={() => applyFilters({ category: cat.slug, page: 1 })}
-                className={cn(
-                  "w-full text-left flex items-center justify-between rounded-[5px] px-3 py-1.5 text-xs transition-colors",
-                  activeCategory === cat.slug
-                    ? "bg-chocolate text-cream-light font-medium"
-                    : "text-foreground/85 hover:bg-cream-light hover:text-chocolate"
-                )}
-              >
-                <span>{cat.name}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <button
+          type="button"
+          onClick={() => setCategoriesOpen((prev) => !prev)}
+          aria-expanded={categoriesOpen}
+          className="lg:hidden w-full flex items-center justify-between rounded-[6px] bg-cream-light px-3.5 py-2.5 text-[13px] font-medium text-foreground ring-1 ring-taupe/35 hover:text-chocolate transition-colors cursor-pointer"
+        >
+          <span className="truncate">
+            {activeCategoryObj ? activeCategoryObj.name : "All Products"}
+          </span>
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 shrink-0 text-muted transition-transform duration-200",
+              categoriesOpen && "rotate-180 text-chocolate"
+            )}
+          />
+        </button>
+
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows,opacity] duration-250 ease-out lg:grid-rows-[1fr] lg:opacity-100 lg:pointer-events-auto",
+            categoriesOpen
+              ? "grid-rows-[1fr] opacity-100"
+              : "grid-rows-[0fr] opacity-0 pointer-events-none"
+          )}
+        >
+          <div className="overflow-hidden">
+            <ul className="pt-2 lg:pt-0 space-y-1">
+              <li>
+                <button
+                  type="button"
+                  data-filter-option="true"
+                  onClick={() => {
+                    applyFilters({ category: "all", page: 1 });
+                    setCategoriesOpen(false);
+                  }}
+                  className={cn(
+                    "w-full text-left flex items-center justify-between rounded-[6px] px-3.5 py-2.5 lg:px-3 lg:py-1.5 text-[13px] lg:text-xs transition-colors",
+                    activeCategory === "all"
+                      ? "bg-chocolate text-cream-light font-medium"
+                      : "text-foreground/85 hover:bg-cream-light hover:text-chocolate"
+                  )}
+                >
+                  <span>All Products</span>
+                </button>
+              </li>
+              {categories.map((cat) => (
+                <li key={cat.id}>
+                  <button
+                    type="button"
+                    data-filter-option="true"
+                    onClick={() => {
+                      applyFilters({ category: cat.slug, page: 1 });
+                      setCategoriesOpen(false);
+                    }}
+                    className={cn(
+                      "w-full text-left flex items-center justify-between rounded-[6px] px-3.5 py-2.5 lg:px-3 lg:py-1.5 text-[13px] lg:text-xs transition-colors",
+                      activeCategory === cat.slug
+                        ? "bg-chocolate text-cream-light font-medium"
+                        : "text-foreground/85 hover:bg-cream-light hover:text-chocolate"
+                    )}
+                  >
+                    <span>{cat.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </div>
 
       <div className="border-t border-border" />
@@ -319,7 +359,7 @@ export function ShopCatalogClient({
                 data-filter-option="true"
                 onClick={() => applyFilters({ sort: option.key, page: 1 })}
                 className={cn(
-                  "w-full text-left block rounded-[5px] px-3 py-1.5 text-xs transition-colors",
+                  "w-full text-left block rounded-[6px] px-3.5 py-2.5 lg:px-3 lg:py-1.5 text-[13px] lg:text-xs transition-colors",
                   activeSort === option.key
                     ? "bg-cream-light font-medium text-chocolate border border-border-strong"
                     : "text-foreground/85 hover:bg-cream-light hover:text-chocolate"
@@ -339,25 +379,53 @@ export function ShopCatalogClient({
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted mb-2.5">
           Highlights
         </h2>
-        <button
-          type="button"
-          data-filter-option="true"
-          onClick={() => applyFilters({ featured: !featuredOnly, page: 1 })}
-          className={cn(
-            "w-full flex items-center justify-between rounded-[5px] px-3 py-1.5 text-xs transition-colors",
-            featuredOnly
-              ? "bg-cream-light font-medium text-chocolate border border-border-strong"
-              : "text-foreground/85 hover:bg-cream-light hover:text-chocolate"
-          )}
-        >
-          <span>Featured Pieces Only</span>
-          <span
+        <div className="space-y-1">
+          <button
+            type="button"
+            data-filter-option="true"
+            onClick={() =>
+              applyFilters({
+                newArrivals: !newArrivalsOnly,
+                sort: !newArrivalsOnly ? "newest" : activeSort,
+                page: 1,
+              })
+            }
             className={cn(
-              "h-2 w-2 rounded-full",
-              featuredOnly ? "bg-chocolate" : "bg-border-strong"
+              "w-full flex items-center justify-between rounded-[6px] px-3.5 py-2.5 lg:px-3 lg:py-1.5 text-[13px] lg:text-xs transition-colors",
+              newArrivalsOnly
+                ? "bg-chocolate text-cream-light font-medium"
+                : "text-foreground/85 hover:bg-cream-light hover:text-chocolate"
             )}
-          />
-        </button>
+          >
+            <span>New Arrivals</span>
+            <span
+              className={cn(
+                "h-2 w-2 rounded-full",
+                newArrivalsOnly ? "bg-cream-light" : "bg-border-strong"
+              )}
+            />
+          </button>
+
+          <button
+            type="button"
+            data-filter-option="true"
+            onClick={() => applyFilters({ featured: !featuredOnly, page: 1 })}
+            className={cn(
+              "w-full flex items-center justify-between rounded-[6px] px-3.5 py-2.5 lg:px-3 lg:py-1.5 text-[13px] lg:text-xs transition-colors",
+              featuredOnly
+                ? "bg-cream-light font-medium text-chocolate border border-border-strong"
+                : "text-foreground/85 hover:bg-cream-light hover:text-chocolate"
+            )}
+          >
+            <span>Featured Pieces Only</span>
+            <span
+              className={cn(
+                "h-2 w-2 rounded-full",
+                featuredOnly ? "bg-chocolate" : "bg-border-strong"
+              )}
+            />
+          </button>
+        </div>
       </div>
 
       <div className="border-t border-border" />
@@ -375,7 +443,7 @@ export function ShopCatalogClient({
                 data-filter-option="true"
                 onClick={() => applyFilters({ price: range.key, page: 1 })}
                 className={cn(
-                  "w-full text-left block rounded-[5px] px-3 py-1.5 text-xs transition-colors",
+                  "w-full text-left block rounded-[6px] px-3.5 py-2.5 lg:px-3 lg:py-1.5 text-[13px] lg:text-xs transition-colors",
                   activePriceKey === range.key
                     ? "bg-cream-light font-medium text-chocolate border border-border-strong"
                     : "text-foreground/85 hover:bg-cream-light hover:text-chocolate"
@@ -402,7 +470,7 @@ export function ShopCatalogClient({
                 data-filter-option="true"
                 onClick={() => applyFilters({ size: "all", page: 1 })}
                 className={cn(
-                  "flex items-center justify-center rounded-[5px] border px-2 py-1.5 text-center text-xs transition-colors truncate",
+                  "flex items-center justify-center rounded-[6px] border px-2 py-2.5 lg:py-1.5 text-center text-[13px] lg:text-xs transition-colors truncate",
                   activeSize === "all"
                     ? "border-chocolate bg-chocolate font-medium text-cream-light"
                     : "border-border bg-cream-light text-foreground/85 hover:border-border-strong hover:text-chocolate"
@@ -418,7 +486,7 @@ export function ShopCatalogClient({
                   title={size}
                   onClick={() => applyFilters({ size, page: 1 })}
                   className={cn(
-                    "flex items-center justify-center rounded-[5px] border px-2 py-1.5 text-center text-xs transition-colors truncate",
+                    "flex items-center justify-center rounded-[6px] border px-2 py-2.5 lg:py-1.5 text-center text-[13px] lg:text-xs transition-colors truncate",
                     activeSize === size
                       ? "border-chocolate bg-chocolate font-medium text-cream-light"
                       : "border-border bg-cream-light text-foreground/85 hover:border-border-strong hover:text-chocolate"
@@ -433,7 +501,7 @@ export function ShopCatalogClient({
       )}
 
       {hasActiveFilters && (
-        <div className="pt-2 border-t border-border">
+        <div className="hidden lg:block pt-2 border-t border-border">
           <button
             type="button"
             data-filter-option="true"
@@ -449,52 +517,45 @@ export function ShopCatalogClient({
 
   return (
     <>
-      {/* Top Banner with All Products Content & Background Image */}
-      <section className="relative overflow-hidden rounded-[8px] border border-border bg-[#EFE7DD] min-h-[190px] sm:min-h-[240px] flex items-center mb-7 sm:mb-9">
-        {bannerImageUrl && (
-          <div className="absolute inset-0">
-            <Image
-              src={bannerImageUrl}
-              alt={activeCategoryObj?.name || "All Products"}
-              fill
-              priority
-              sizes="(max-width: 768px) 100vw, 1320px"
-              className="object-cover object-right"
-            />
-            <div
-              className="absolute inset-0 bg-gradient-to-r from-[#EFE7DD] via-[#EFE7DD]/92 via-50% to-transparent"
-              aria-hidden="true"
-            />
-          </div>
-        )}
-
-        <div className="relative z-10 px-6 py-8 sm:px-10 lg:px-12 max-w-xl">
+      {/* Left-Aligned Editorial Header (No Background) */}
+      <div className="pb-6">
+        <div className="flex flex-wrap items-center gap-2.5">
           <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
             Zavia Casa Store
           </p>
-          <h1 className="mt-1.5 font-serif text-3xl sm:text-4xl lg:text-[42px] leading-[1.12] font-normal text-foreground">
-            {activeCategoryObj
-              ? activeCategoryObj.name
+          <span className="h-1 w-1 rounded-full bg-taupe" aria-hidden="true" />
+          <span className="text-[11px] font-medium text-chocolate">
+            {filteredProducts.length}{" "}
+            {filteredProducts.length === 1 ? "Piece" : "Pieces"}
+          </span>
+        </div>
+
+        <h1 className="mt-1.5 font-serif text-3xl sm:text-4xl font-normal text-foreground">
+          {activeCategoryObj
+            ? activeCategoryObj.name
+            : newArrivalsOnly
+              ? "New Arrivals"
               : featuredOnly
                 ? "Featured Pieces"
                 : "All Products"}
-          </h1>
-          <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-foreground/80">
-            {activeCategoryObj?.description ||
-              "Thoughtfully designed essentials in warm neutrals, breathable fabrics, and timeless silhouettes."}
-          </p>
-        </div>
-      </section>
+        </h1>
+
+        <div className="mt-5 h-px w-full bg-sand" />
+      </div>
 
       {/* Main Content: Left Sticky Filter Sidebar + Right 4-Column Product Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
         {/* Mobile Bottom-to-Top Filter Sheet */}
-        <ShopMobileFilterDrawer totalCount={filteredProducts.length}>
+        <ShopMobileFilterDrawer
+          totalCount={filteredProducts.length}
+          hasActiveFilters={hasActiveFilters}
+          onReset={resetAllFilters}
+        >
           {filterPanelContent}
         </ShopMobileFilterDrawer>
 
         {/* Desktop Left Sidebar Filter */}
-        <aside className="hidden lg:block lg:col-span-3 rounded-[8px] border border-border bg-ivory p-5 lg:sticky lg:top-24">
+        <aside className="hidden lg:block lg:col-span-3 rounded-[8px] border border-border bg-ivory p-5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
           {filterPanelContent}
         </aside>
 

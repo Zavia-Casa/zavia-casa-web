@@ -28,8 +28,67 @@ export interface ManagedMediaItem {
 }
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_SIZE_BYTES = 1 * 1024 * 1024;
 const DEFAULT_MAX_IMAGES = 5;
+const PRODUCT_IMAGE_MAX_DIMENSION = 1600;
+const PRODUCT_IMAGE_WEBP_QUALITY = 0.9;
+
+/**
+ * Compresses product photographs client-side to high-quality WebP (1600px max edge,
+ * 0.90 quality) so clarity remains sharp while minimizing Cloudinary storage & bandwidth.
+ * Returns the original file if compression does not reduce size or fails.
+ */
+async function compressProductImage(file: File): Promise<File> {
+  if (typeof window === "undefined") return file;
+
+  let objectUrl = "";
+  try {
+    objectUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Image decode failed"));
+      el.src = objectUrl;
+    });
+
+    const { naturalWidth: width, naturalHeight: height } = img;
+    if (!width || !height) return file;
+
+    const scale = Math.min(
+      1,
+      PRODUCT_IMAGE_MAX_DIMENSION / Math.max(width, height)
+    );
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", PRODUCT_IMAGE_WEBP_QUALITY)
+    );
+
+    if (!blob || blob.size <= 0 || blob.size >= file.size) {
+      return file;
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "product-image";
+    return new File([blob], `${baseName}.webp`, { type: "image/webp" });
+  } catch {
+    return file;
+  } finally {
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+}
 
 interface ProductMediaManagerProps {
   items: ManagedMediaItem[];
@@ -54,7 +113,7 @@ export function ProductMediaManager({
   error,
   maxImages = DEFAULT_MAX_IMAGES,
   title = "Product Images",
-  subtitle = "Upload up to 5 product photographs (JPEG, PNG, WebP • Max 5 MB each).",
+  subtitle = "Upload up to 5 product photographs (JPEG, PNG, WebP • Max 1 MB each).",
   compact = false,
   folder = "products",
 }: ProductMediaManagerProps) {
@@ -65,7 +124,7 @@ export function ProductMediaManager({
   const [dropError, setDropError] = useState<string | null>(null);
 
   async function uploadSingleFile(localId: string, file: File) {
-    // 1. Validate client-side before requesting signature
+    // 1. Validate client-side before compressing or requesting signature
     if (!ALLOWED_TYPES.includes(file.type)) {
       onChange((prev) =>
         prev.map((item) =>
@@ -90,7 +149,7 @@ export function ProductMediaManager({
                 ...item,
                 status: "error",
                 progress: 0,
-                errorMessage: "Image must be 5 MB or smaller.",
+                errorMessage: "Image must be 1 MB or smaller.",
               }
             : item
         )
@@ -107,13 +166,52 @@ export function ProductMediaManager({
     );
 
     try {
+      const uploadFile = await compressProductImage(file);
+      const cloudinaryFolder =
+        folder === "variants" ? "zavia-casa/variants" : "zavia-casa/products";
+
+      const signRes = await fetch("/api/admin/cloudinary/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          folder: cloudinaryFolder,
+          mimeType: uploadFile.type,
+          fileSizeBytes: uploadFile.size,
+        }),
+      });
+
+      const signJson = (await signRes.json()) as {
+        success?: boolean;
+        data?: {
+          cloudName: string;
+          apiKey: string;
+          timestamp: number;
+          folder: string;
+          signature: string;
+        };
+        error?: { message?: string };
+      };
+
+      if (!signRes.ok || !signJson.success || !signJson.data) {
+        throw new Error(
+          signJson.error?.message || "Unable to authorize Cloudinary upload."
+        );
+      }
+
+      const { cloudName, apiKey, timestamp, signature } = signJson.data;
       const formData = new FormData();
-      formData.append("file", file);
-      formData.append("folder", folder);
+      formData.append("file", uploadFile);
+      formData.append("api_key", apiKey);
+      formData.append("timestamp", String(timestamp));
+      formData.append("folder", cloudinaryFolder);
+      formData.append("signature", signature);
 
       const secureUrl = await new Promise<string>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open("POST", "/api/admin/storage/upload");
+        xhr.open(
+          "POST",
+          `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`
+        );
 
         xhr.upload.onprogress = (event) => {
           if (event.lengthComputable) {
@@ -132,12 +230,11 @@ export function ProductMediaManager({
         xhr.onload = () => {
           try {
             const parsed = JSON.parse(xhr.responseText) as {
-              success?: boolean;
-              data?: { url?: string };
+              secure_url?: string;
               error?: { message?: string };
             };
-            if (xhr.status >= 200 && xhr.status < 300 && parsed.success && parsed.data?.url) {
-              resolve(parsed.data.url);
+            if (xhr.status >= 200 && xhr.status < 300 && parsed.secure_url) {
+              resolve(parsed.secure_url);
             } else {
               reject(
                 new Error(
@@ -146,7 +243,7 @@ export function ProductMediaManager({
               );
             }
           } catch {
-            reject(new Error("Unexpected response from image upload service."));
+            reject(new Error("Unexpected response from Cloudinary."));
           }
         };
 
@@ -225,10 +322,21 @@ export function ProductMediaManager({
   }
 
   function handleRemove(localId: string) {
+    const target = items.find((i) => i.localId === localId);
+    if (target?.cloudinaryUrl && target.cloudinaryUrl.includes("res.cloudinary.com")) {
+      void fetch("/api/admin/cloudinary/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: target.cloudinaryUrl }),
+      }).catch(() => {
+        // Best-effort cleanup; saveAdminProductAction also reconciles removed images
+      });
+    }
+
     onChange((prev) => {
-      const target = prev.find((i) => i.localId === localId);
-      if (target?.previewUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(target.previewUrl);
+      const current = prev.find((i) => i.localId === localId);
+      if (current?.previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(current.previewUrl);
       }
       return prev.filter((i) => i.localId !== localId);
     });
@@ -258,20 +366,25 @@ export function ProductMediaManager({
   return (
     <div className={compact ? "space-y-3" : "space-y-4"}>
       {!compact && (
-        <div className="flex items-center justify-between gap-2">
-          <div>
+        <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-3">
+          <div className="min-w-0">
             <h3 className="font-serif text-lg text-foreground">{title}</h3>
             <p className="text-xs text-muted">{subtitle}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={items.length >= maxImages}
-            className="inline-flex items-center gap-1.5 rounded-[6px] bg-ivory px-3 py-1.5 text-xs font-medium text-foreground ring-1 ring-border-strong/60 hover:bg-beige transition-colors disabled:opacity-50"
-          >
-            <ImagePlus className="h-3.5 w-3.5" />
-            <span>Browse Files</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="whitespace-nowrap rounded-full border border-border bg-ivory px-3 py-1 text-[11px] font-medium text-foreground">
+              {items.length} / {maxImages} images
+            </span>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={items.length >= maxImages}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-ivory px-3 py-1.5 text-xs font-medium text-foreground ring-1 ring-border-strong/60 hover:bg-beige transition-colors disabled:opacity-50"
+            >
+              <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+              <span>Browse Files</span>
+            </button>
+          </div>
         </div>
       )}
 

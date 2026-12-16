@@ -45,9 +45,33 @@ const heroBannerSlideSchema = z
         "Image URL must be a relative path or an HTTPS URL."
       ),
     imageAlt: z.string().trim().max(200),
+    mobileImageUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(
+        (val) =>
+          val === "" ||
+          (val.startsWith("/") && !val.startsWith("//")) ||
+          val.startsWith("https://"),
+        "Mobile image URL must be a relative path or an HTTPS URL."
+      )
+      .optional()
+      .default(""),
+    mobileTitleLines: z
+      .array(z.string().trim().min(1).max(120))
+      .max(4, "Mobile headline can have at most 4 lines.")
+      .optional()
+      .default([]),
+    mobileSubtitle: z.string().trim().max(300).optional().default(""),
+    mobileCtaLabel: z.string().trim().max(60).optional().default(""),
   })
   .refine(
-    (slide) => slide.titleLines.length > 0 || slide.imageUrl.length > 0,
+    (slide) =>
+      slide.titleLines.length > 0 ||
+      slide.imageUrl.length > 0 ||
+      slide.mobileTitleLines.length > 0 ||
+      slide.mobileImageUrl.length > 0,
     "Each banner must have at least a headline or an image."
   );
 
@@ -167,6 +191,10 @@ export async function updateHeroBannersAction(input: {
     ctaHref: string;
     imageUrl: string;
     imageAlt: string;
+    mobileImageUrl?: string;
+    mobileTitleLines?: string[];
+    mobileSubtitle?: string;
+    mobileCtaLabel?: string;
   }[];
 }): Promise<ActionResult<void>> {
   try {
@@ -182,6 +210,10 @@ export async function updateHeroBannersAction(input: {
       cta_href: slide.ctaHref,
       image_url: slide.imageUrl || null,
       image_alt: slide.imageAlt,
+      mobile_image_url: slide.mobileImageUrl || null,
+      mobile_title_lines: slide.mobileTitleLines ?? [],
+      mobile_subtitle: slide.mobileSubtitle ?? "",
+      mobile_cta_label: slide.mobileCtaLabel ?? "",
     }));
 
     const { error } = await admin.from("site_settings").upsert(
@@ -199,6 +231,7 @@ export async function updateHeroBannersAction(input: {
       throw new ValidationError("Unable to save hero banners.");
     }
 
+    updateTag("catalog");
     revalidatePath("/");
     revalidatePath("/admin/banners");
     return actionSuccess(undefined);
@@ -225,7 +258,7 @@ const dualPromoItemSchema = z
           val === "" ||
           (val.startsWith("/") && !val.startsWith("//")) ||
           val.startsWith("https://"),
-        "CTA link must be a relative path (e.g. /collections/summer-essentials) or an HTTPS URL."
+        "CTA link must be a relative path (e.g. /shop) or an HTTPS URL."
       ),
     imageUrl: z
       .string()
@@ -311,6 +344,84 @@ export async function updateDualPromoBannersAction(input: {
 
     revalidatePath("/");
     revalidatePath("/admin/banners");
+    return actionSuccess(undefined);
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+const footerBusinessDetailsSchema = z.object({
+  address: z.string().trim().max(300),
+  phone: z.string().trim().max(40),
+  email: z
+    .string()
+    .trim()
+    .max(120)
+    .refine(
+      (val) => val === "" || z.string().email().safeParse(val).success,
+      "Please enter a valid email address."
+    ),
+  hours: z.string().trim().max(120),
+  mapUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (val) => val === "" || val.startsWith("https://"),
+      "Map link must be a valid HTTPS URL."
+    ),
+});
+
+export async function updateFooterBusinessDetailsAction(input: {
+  address: string;
+  phone: string;
+  email: string;
+  hours: string;
+  mapUrl: string;
+}): Promise<ActionResult<void>> {
+  try {
+    const adminUser = await requireAdminUser();
+    const parsed = parseWithSchema(footerBusinessDetailsSchema, input);
+    const admin = createAdminClient();
+
+    const { data: existingRow } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "footer_config")
+      .maybeSingle();
+
+    const existingValue =
+      existingRow?.value &&
+      typeof existingRow.value === "object" &&
+      !Array.isArray(existingRow.value)
+        ? (existingRow.value as Record<string, unknown>)
+        : {};
+
+    const { error } = await admin.from("site_settings").upsert(
+      {
+        key: "footer_config",
+        value: {
+          ...existingValue,
+          business_details: {
+            address: parsed.address,
+            phone: parsed.phone,
+            email: parsed.email,
+            hours: parsed.hours,
+            map_url: parsed.mapUrl,
+          },
+        },
+        updated_by: adminUser.id,
+      },
+      { onConflict: "key" }
+    );
+
+    if (error) {
+      throw new ValidationError("Unable to save store contact & location details.");
+    }
+
+    updateTag("settings");
+    revalidatePath("/", "layout");
+    revalidatePath("/admin/settings");
     return actionSuccess(undefined);
   } catch (error) {
     return actionError(error);

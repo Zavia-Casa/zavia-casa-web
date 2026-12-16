@@ -14,6 +14,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { BrandLogo } from "@/components/storefront/BrandLogo";
+import { SearchOverlay } from "@/components/storefront/SearchOverlay";
 import { useCart } from "@/components/storefront/CartProvider";
 import { useAuthModal } from "@/components/storefront/AuthModalProvider";
 import type { NavCategoryWithProducts } from "@/lib/catalog";
@@ -23,7 +24,6 @@ import { usePresence, useScrollLock } from "@/hooks/usePresence";
 const MOBILE_NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Shop All", href: "/shop" },
-  { label: "Collections", href: "/collections" },
   { label: "Track Order", href: "/orders/track" },
   { label: "About Zavia Casa", href: "/about" },
   { label: "Contact & Help", href: "/contact" },
@@ -31,8 +31,10 @@ const MOBILE_NAV_LINKS = [
 
 function MobilePrimaryNav({
   onNavigate,
+  onOpenCart,
 }: {
   onNavigate: () => void;
+  onOpenCart: () => void;
 }) {
   const pathname = usePathname();
 
@@ -68,6 +70,17 @@ function MobilePrimaryNav({
           </Link>
         );
       })}
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate();
+          onOpenCart();
+        }}
+        className="group flex w-full items-center justify-between px-3 py-2.5 -mx-3 rounded-[6px] font-serif text-[19px] leading-snug text-foreground hover:bg-ivory/70 hover:text-chocolate transition-colors text-left"
+      >
+        <span>Shopping Bag</span>
+        <ChevronRight className="h-4 w-4 text-muted/60 transition-transform group-hover:translate-x-0.5 group-hover:text-chocolate" />
+      </button>
     </nav>
   );
 }
@@ -83,10 +96,7 @@ export function Header({ categories }: HeaderProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const headerRef = useRef<HTMLElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const search = usePresence(searchOpen, 200);
   const mobileMenu = usePresence(mobileMenuOpen);
   useScrollLock(mobileMenuOpen);
 
@@ -113,24 +123,6 @@ export function Header({ categories }: HeaderProps) {
       document.removeEventListener("keydown", handleEscape);
     };
   }, []);
-
-  useEffect(() => {
-    if (searchOpen) {
-      searchInputRef.current?.focus();
-    }
-  }, [searchOpen]);
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = searchQuery.trim();
-    setSearchOpen(false);
-    setMobileMenuOpen(false);
-    if (trimmed) {
-      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      router.push("/search");
-    }
-  }
 
   return (
     <>
@@ -197,7 +189,10 @@ export function Header({ categories }: HeaderProps) {
         <div className="flex items-center gap-3.5 sm:gap-5">
           <button
             type="button"
-            onClick={() => setSearchOpen((prev) => !prev)}
+            onClick={() => {
+              setCollectionsOpen(false);
+              setSearchOpen((prev) => !prev);
+            }}
             aria-label="Search products"
             aria-expanded={searchOpen}
             className="p-1 text-foreground hover:text-chocolate transition-colors"
@@ -299,40 +294,13 @@ export function Header({ categories }: HeaderProps) {
         </div>
       )}
 
-      {/* Expandable Search Bar */}
-      {search.rendered && (
-        <div data-state={search.state} className="zc-drop bg-ivory">
-          <form
-            onSubmit={handleSearchSubmit}
-            className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3"
-          >
-            <Search className="h-4 w-4 text-muted shrink-0" />
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search hijabs, innerwear, nightwear, linen tunics..."
-              className="w-full bg-transparent text-sm text-foreground placeholder:text-muted/80 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="px-4 py-1.5 rounded-[5px] bg-chocolate text-cream-light text-xs font-medium hover:bg-espresso transition-colors shrink-0"
-            >
-              Search
-            </button>
-            <button
-              type="button"
-              onClick={() => setSearchOpen(false)}
-              aria-label="Close search"
-              className="p-1 text-muted hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            </form>
-          </div>
-        )}
       </header>
+
+      <SearchOverlay
+        isOpen={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        categories={categories}
+      />
 
       {/* Mobile Slide-Over Drawer */}
       {mobileMenu.rendered && (
@@ -369,7 +337,10 @@ export function Header({ categories }: HeaderProps) {
             {/* Scrollable Navigation Body */}
             <div className="zc-stagger flex-1 overflow-y-auto px-5 py-5 space-y-5">
               <Suspense fallback={null}>
-                <MobilePrimaryNav onNavigate={() => setMobileMenuOpen(false)} />
+                <MobilePrimaryNav
+                  onNavigate={() => setMobileMenuOpen(false)}
+                  onOpenCart={openDrawer}
+                />
               </Suspense>
 
               <div className="h-px bg-sand/80" />

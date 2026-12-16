@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { prefetchAdminRoute } from "@/lib/admin/queries";
 import { adminSignOutAction } from "@/actions/auth";
 import { createClient } from "@/lib/supabase/client";
+import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
 import {
   LayoutDashboard,
   Package,
@@ -21,7 +22,6 @@ import {
   Settings,
   Menu,
   X,
-  ArrowLeft,
   LogOut,
   type LucideIcon,
 } from "lucide-react";
@@ -77,11 +77,11 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [isLoggingOut, startLogout] = useTransition();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [isPending, startTransition] = useTransition();
 
-  function handleLogout() {
-    setMobileOpen(false);
-    startLogout(async () => {
+  function handleConfirmSignOut() {
+    startTransition(async () => {
       try {
         queryClient.clear();
         await createClient().auth.signOut();
@@ -161,28 +161,18 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-border p-4 space-y-2.5">
-        <p className="text-[11px] text-muted truncate" title={adminEmail}>
-          {adminEmail}
-        </p>
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-foreground/80 hover:text-chocolate"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Storefront</span>
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="inline-flex items-center gap-1.5 rounded-[5px] bg-ivory px-2.5 py-1.5 text-xs font-medium text-foreground/85 ring-1 ring-taupe/35 hover:bg-chocolate hover:text-cream-light hover:ring-chocolate transition-colors disabled:opacity-60 cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
-          </button>
-        </div>
+      <div className="shrink-0 border-t border-border p-4">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileOpen(false);
+            setConfirmSignOut(true);
+          }}
+          className="w-full inline-flex items-center justify-center gap-1.5 rounded-[5px] border border-border-strong/70 bg-background px-3 py-2 text-xs font-medium text-foreground/85 hover:border-[#8A2C2C] hover:text-[#8A2C2C] transition-colors cursor-pointer"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          <span>Sign Out</span>
+        </button>
       </div>
     </div>
   );
@@ -239,6 +229,23 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string }) {
           {navContent}
         </div>
       </aside>
+
+      <AdminConfirmModal
+        open={confirmSignOut}
+        title="Sign Out of Admin Console"
+        description={
+          <>
+            Are you sure you want to sign out of{" "}
+            <strong className="text-foreground">{adminEmail}</strong>?
+          </>
+        }
+        confirmLabel="Sign Out"
+        pendingLabel="Signing out..."
+        variant="danger"
+        isPending={isPending}
+        onConfirm={handleConfirmSignOut}
+        onCancel={() => setConfirmSignOut(false)}
+      />
     </>
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, LogOut, User } from "lucide-react";
 import { adminSignOutAction } from "@/actions/auth";
+import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
 import { createClient } from "@/lib/supabase/client";
 
 interface AdminRouteMeta {
@@ -17,8 +18,11 @@ function resolveAdminRouteMeta(pathname: string): AdminRouteMeta {
   if (pathname === "/admin") {
     return { section: "Main", title: "Overview" };
   }
+  if (pathname.startsWith("/admin/orders/invoice")) {
+    return { section: "Main", title: "Order Invoices" };
+  }
   if (pathname.startsWith("/admin/orders/print")) {
-    return { section: "Main", title: "Print Address Slips" };
+    return { section: "Main", title: "Shipping Labels" };
   }
   if (pathname.startsWith("/admin/orders/")) {
     return { section: "Main", title: "Order Details" };
@@ -68,12 +72,13 @@ export function AdminHeader({
 }: AdminHeaderProps) {
   const pathname = usePathname();
   const queryClient = useQueryClient();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [isPending, startTransition] = useTransition();
   const inferred = resolveAdminRouteMeta(pathname);
   const resolvedSection = section ?? inferred.section;
   const resolvedTitle = title ?? inferred.title;
 
-  function handleLogout() {
+  function handleConfirmSignOut() {
     startTransition(async () => {
       try {
         queryClient.clear();
@@ -86,56 +91,71 @@ export function AdminHeader({
   }
 
   return (
-    <header className="sticky top-0 z-30 print:hidden h-20 shrink-0 border-b border-border bg-cream-light/95 backdrop-blur-sm px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted leading-none">
-          {resolvedSection}
-        </p>
-        <h1 className="mt-1 font-serif text-xl sm:text-2xl leading-none text-foreground truncate">
-          {resolvedTitle}
-        </h1>
-      </div>
-
-      <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-        {actions}
-
-        <Link
-          href="/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-[5px] border border-border-strong/70 bg-background px-3 py-1.5 text-xs font-medium text-foreground/85 hover:border-chocolate hover:text-chocolate transition-colors"
-        >
-          <span>View Store</span>
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
-
-        <div className="flex items-center gap-2 rounded-full border border-border bg-ivory px-3 py-1.5">
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-chocolate text-cream-light">
-            <User className="h-3 w-3" />
-          </span>
-          <span
-            className="hidden md:inline max-w-[180px] truncate text-xs font-medium text-foreground"
-            title={adminEmail}
-          >
-            {adminEmail}
-          </span>
+    <>
+      <header className="sticky top-0 z-30 print:hidden h-20 shrink-0 border-b border-border bg-cream-light/95 backdrop-blur-sm px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted leading-none">
+            {resolvedSection}
+          </p>
+          <h1 className="mt-1 font-serif text-xl sm:text-2xl leading-none text-foreground truncate">
+            {resolvedTitle}
+          </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={isPending}
-          aria-label="Log out of admin console"
-          title="Log Out"
-          className="inline-flex items-center gap-1.5 rounded-[5px] bg-ivory px-3 py-1.5 text-xs font-medium text-foreground/85 ring-1 ring-taupe/35 hover:bg-chocolate hover:text-cream-light hover:ring-chocolate transition-colors disabled:opacity-60 cursor-pointer"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">
-            {isPending ? "Logging out..." : "Logout"}
-          </span>
-        </button>
-      </div>
-    </header>
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          {actions}
+
+          <Link
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-[5px] border border-border-strong/70 bg-background px-3 py-1.5 text-xs font-medium text-foreground/85 hover:border-chocolate hover:text-chocolate transition-colors"
+          >
+            <span>View Store</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+
+          <div className="hidden sm:flex items-center gap-2 rounded-full border border-border bg-ivory px-3 py-1.5">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-chocolate text-cream-light">
+              <User className="h-3 w-3" />
+            </span>
+            <span
+              className="hidden md:inline max-w-[180px] truncate text-xs font-medium text-foreground"
+              title={adminEmail}
+            >
+              {adminEmail}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setConfirmSignOut(true)}
+            aria-label="Sign out of Admin Console"
+            className="hidden lg:inline-flex items-center gap-1.5 rounded-[5px] border border-border-strong/70 bg-background px-3 py-1.5 text-xs font-medium text-foreground/85 hover:border-[#8A2C2C] hover:text-[#8A2C2C] transition-colors cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </header>
+
+      <AdminConfirmModal
+        open={confirmSignOut}
+        title="Sign Out of Admin Console"
+        description={
+          <>
+            Are you sure you want to sign out of{" "}
+            <strong className="text-foreground">{adminEmail}</strong>?
+          </>
+        }
+        confirmLabel="Sign Out"
+        pendingLabel="Signing out..."
+        variant="danger"
+        isPending={isPending}
+        onConfirm={handleConfirmSignOut}
+        onCancel={() => setConfirmSignOut(false)}
+      />
+    </>
   );
 }
 

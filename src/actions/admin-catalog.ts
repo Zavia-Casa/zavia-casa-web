@@ -24,6 +24,7 @@ import {
   MAX_PRODUCT_IMAGES,
   MAX_VARIANT_IMAGES,
 } from "@/lib/admin/product-utils";
+import { deleteCloudinaryImagesByUrls } from "@/lib/cloudinary";
 import type { ActionResult } from "@/types";
 
 const categorySchema = z.object({
@@ -138,10 +139,20 @@ export async function safeDeleteProductAction(
       );
     }
 
+    const { data: existingProductImages } = await admin
+      .from("product_images")
+      .select("cloudinary_url")
+      .eq("product_id", cleanId);
+
     const { error } = await admin.from("products").delete().eq("id", cleanId);
     if (error) {
       throw new NotFoundError("Product not found or unable to delete.");
     }
+
+    const urlsToDelete = (existingProductImages ?? [])
+      .map((row) => row.cloudinary_url)
+      .filter((u): u is string => typeof u === "string" && u.length > 0);
+    await deleteCloudinaryImagesByUrls(urlsToDelete);
 
     updateTag("catalog");
     revalidatePath("/admin/products");
@@ -210,6 +221,7 @@ const saveAdminProductSchema = z.object({
   categoryId: uuidSchema.nullable().optional(),
   name: sanitizedString(2, 150),
   slug: slugSchema,
+  productCode: z.string().trim().max(40).optional().default(""),
   description: z.string().trim().max(3000).default(""),
   pricePaise: positiveIntSchema,
   compareAtPricePaise: nonNegativeIntSchema.nullable().optional(),
@@ -258,6 +270,22 @@ export async function saveAdminProductAction(
           compareAtPricePaise: [
             "Compare-at price must be greater than or equal to the selling price.",
           ],
+        }
+      );
+    }
+
+    // Enforce maximum 5 unique images per product across general + variant images
+    const incomingUniqueImageUrls = new Set<string>([
+      ...parsed.images.map((img) => img.cloudinaryUrl.trim()),
+      ...parsed.variants.flatMap((v) =>
+        v.images.map((img) => img.cloudinaryUrl.trim())
+      ),
+    ]);
+    if (incomingUniqueImageUrls.size > MAX_PRODUCT_IMAGES) {
+      throw new ValidationError(
+        `Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`,
+        {
+          images: [`Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`],
         }
       );
     }
@@ -323,22 +351,46 @@ export async function saveAdminProductAction(
       seenPairs.add(pairKey);
     }
 
-    // 1. Check slug uniqueness + load sizes/colors maps in parallel
-    const [{ data: existingSlugRow }, { data: sizeRows }, { data: colorRows }] =
-      await Promise.all([
-        admin
-          .from("products")
-          .select("id")
-          .eq("slug", parsed.slug)
-          .maybeSingle(),
-        admin.from("sizes").select("id, name"),
-        admin.from("colors").select("id, name"),
-      ]);
+    const cleanProductCode = parsed.productCode.trim();
+
+    // 1. Check slug & product_code uniqueness + load sizes/colors maps in parallel
+    const [
+      { data: existingSlugRow },
+      { data: existingCodeRow },
+      { data: sizeRows },
+      { data: colorRows },
+    ] = await Promise.all([
+      admin
+        .from("products")
+        .select("id")
+        .eq("slug", parsed.slug)
+        .maybeSingle(),
+      cleanProductCode
+        ? admin
+            .from("products")
+            .select("id")
+            .ilike("product_code", cleanProductCode)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      admin.from("sizes").select("id, name"),
+      admin.from("colors").select("id, name"),
+    ]);
 
     if (existingSlugRow && existingSlugRow.id !== parsed.id) {
       throw new ValidationError("A product with this slug already exists.", {
         slug: ["This slug is already in use. Please choose another."],
       });
+    }
+
+    if (existingCodeRow && existingCodeRow.id !== parsed.id) {
+      throw new ValidationError(
+        "A product with this product code already exists.",
+        {
+          productCode: [
+            "This product code is already in use. Please choose another.",
+          ],
+        }
+      );
     }
 
     const sizeIdByName = new Map(
@@ -375,6 +427,7 @@ export async function saveAdminProductAction(
           category_id: parsed.categoryId,
           name: parsed.name,
           slug: parsed.slug,
+          product_code: cleanProductCode || null,
           description: parsed.description,
           price_paise: parsed.pricePaise,
           compare_at_price_paise: compareAtPaise,
@@ -397,6 +450,7 @@ export async function saveAdminProductAction(
           category_id: parsed.categoryId,
           name: parsed.name,
           slug: parsed.slug,
+          product_code: cleanProductCode || null,
           description: parsed.description,
           price_paise: parsed.pricePaise,
           compare_at_price_paise: compareAtPaise,
@@ -413,6 +467,17 @@ export async function saveAdminProductAction(
         );
       }
       savedProductId = insertedProd.id;
+    }
+
+    let previousImageUrls: string[] = [];
+    if (parsed.id) {
+      const { data: prevImgs } = await admin
+        .from("product_images")
+        .select("cloudinary_url")
+        .eq("product_id", savedProductId);
+      previousImageUrls = (prevImgs ?? [])
+        .map((r) => r.cloudinary_url)
+        .filter((u): u is string => typeof u === "string" && u.length > 0);
     }
 
     // 3. Sync general product images (variant_id IS NULL) + product features in parallel
@@ -593,6 +658,13 @@ export async function saveAdminProductAction(
           }))
         );
       }
+    }
+
+    const removedImageUrls = previousImageUrls.filter(
+      (url) => !incomingUniqueImageUrls.has(url.trim())
+    );
+    if (removedImageUrls.length > 0) {
+      await deleteCloudinaryImagesByUrls(removedImageUrls);
     }
 
     updateTag("catalog");

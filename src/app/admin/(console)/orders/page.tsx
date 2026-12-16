@@ -8,6 +8,16 @@ import { adminFetchers, adminQueryKeys } from "@/lib/admin/queries";
 import { AdminOrdersTable } from "@/components/admin/AdminOrdersTable";
 import { AdminTableSkeleton } from "@/components/admin/AdminSkeletons";
 
+const STATUS_TABS = [
+  { value: "all", label: "All Orders" },
+  { value: "pending", label: "Pending" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "processing", label: "Processing" },
+  { value: "shipped", label: "Shipped" },
+  { value: "delivered", label: "Delivered" },
+  { value: "cancelled", label: "Cancelled" },
+] as const;
+
 function AdminOrdersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -48,6 +58,18 @@ function AdminOrdersContent() {
     router.push(qs ? `/admin/orders?${qs}` : "/admin/orders");
   }
 
+  function handleTabClick(value: string) {
+    const sp = new URLSearchParams();
+    if (qInput.trim()) sp.set("q", qInput.trim());
+    if (value !== "all") sp.set("status", value);
+    if (channelInput !== "all") sp.set("channel", channelInput);
+    if (fromInput) sp.set("from", fromInput);
+    if (toInput) sp.set("to", toInput);
+    setStatusInput(value);
+    const qs = sp.toString();
+    router.push(qs ? `/admin/orders?${qs}` : "/admin/orders");
+  }
+
   if (isLoading && !data) {
     return <AdminTableSkeleton columns={7} rows={8} showFilterBar />;
   }
@@ -71,6 +93,36 @@ function AdminOrdersContent() {
 
   return (
     <>
+      <div className="rounded-[10px] border border-border bg-cream-light p-3">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {STATUS_TABS.map((tab) => {
+            const count = data.statusCounts?.[tab.value] ?? 0;
+            const active = status === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => handleTabClick(tab.value)}
+                className={`shrink-0 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  active
+                    ? "bg-chocolate text-cream-light"
+                    : "bg-white text-foreground ring-1 ring-border hover:ring-chocolate"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10.5px] ${
+                    active ? "bg-white/20" : "bg-ivory text-muted-brown"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <form
         onSubmit={handleApplyFilters}
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 rounded-[8px] border border-border bg-cream-light p-4"

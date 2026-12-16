@@ -22,6 +22,15 @@ export function ProductCard({ product }: ProductCardProps) {
     product.compare_at_price_paise !== null &&
     product.compare_at_price_paise > product.price_paise;
 
+  const discountPercent =
+    hasDiscount && product.compare_at_price_paise
+      ? Math.round(
+          ((product.compare_at_price_paise - product.price_paise) /
+            product.compare_at_price_paise) *
+            100
+        )
+      : 0;
+
   const defaultVariant =
     product.variants.find((v) => v.is_active && v.stock_quantity > 0) ?? null;
 
@@ -89,9 +98,9 @@ export function ProductCard({ product }: ProductCardProps) {
           )}
         </Link>
 
-        {hasDiscount && (
+        {discountPercent > 0 && (
           <span className="absolute top-2.5 left-2.5 rounded-[4px] bg-chocolate px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-cream-light">
-            Sale
+            {discountPercent}% OFF
           </span>
         )}
 

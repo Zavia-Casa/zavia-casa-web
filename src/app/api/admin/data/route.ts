@@ -153,6 +153,17 @@ export async function GET(request: NextRequest) {
         const page = Math.max(1, Number.parseInt(sp.get("page") ?? "1", 10) || 1);
         const pageSize = 20;
 
+        const { data: statusRows } = await admin
+          .from("orders")
+          .select("order_status")
+          .limit(10000);
+        const statusCounts: Record<string, number> = { all: 0 };
+        for (const row of statusRows ?? []) {
+          statusCounts.all += 1;
+          statusCounts[row.order_status] =
+            (statusCounts[row.order_status] ?? 0) + 1;
+        }
+
         let whatsappOrderIds: string[] | null = null;
         if (channel === "whatsapp") {
           const { data: waPayments } = await admin
@@ -172,6 +183,7 @@ export async function GET(request: NextRequest) {
                 page,
                 pageSize,
                 hasMore: false,
+                statusCounts,
                 filters: { q, status, channel, from: fromDate, to: toDate },
               },
             });
@@ -212,15 +224,31 @@ export async function GET(request: NextRequest) {
         const { data: orders, count } = await query;
         const orderIds = (orders ?? []).map((o) => o.id);
         const providerByOrder = new Map<string, string>();
+        const itemsByOrder = new Map<
+          string,
+          { name: string; quantity: number }[]
+        >();
         if (orderIds.length > 0) {
-          const { data: orderPayments } = await admin
-            .from("payments")
-            .select("order_id, provider")
-            .in("order_id", orderIds);
+          const [{ data: orderPayments }, { data: orderItems }] =
+            await Promise.all([
+              admin
+                .from("payments")
+                .select("order_id, provider")
+                .in("order_id", orderIds),
+              admin
+                .from("order_items")
+                .select("order_id, product_name, quantity")
+                .in("order_id", orderIds),
+            ]);
           for (const p of orderPayments ?? []) {
             if (!providerByOrder.has(p.order_id)) {
               providerByOrder.set(p.order_id, p.provider);
             }
+          }
+          for (const item of orderItems ?? []) {
+            const list = itemsByOrder.get(item.order_id) ?? [];
+            list.push({ name: item.product_name, quantity: item.quantity });
+            itemsByOrder.set(item.order_id, list);
           }
         }
 
@@ -233,11 +261,13 @@ export async function GET(request: NextRequest) {
             orders: (orders ?? []).map((o) => ({
               ...o,
               payment_provider: providerByOrder.get(o.id) ?? null,
+              items: itemsByOrder.get(o.id) ?? [],
             })),
             total,
             page,
             pageSize,
             hasMore,
+            statusCounts,
             filters: { q, status, channel, from: fromDate, to: toDate },
           },
         });
@@ -363,10 +393,12 @@ export async function GET(request: NextRequest) {
 
           if (skuMatchIds.length > 0) {
             query = query.or(
-              `name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%,id.in.(${skuMatchIds.join(",")})`
+              `name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%,product_code.ilike.%${safeQ}%,id.in.(${skuMatchIds.join(",")})`
             );
           } else {
-            query = query.or(`name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%`);
+            query = query.or(
+              `name.ilike.%${safeQ}%,slug.ilike.%${safeQ}%,product_code.ilike.%${safeQ}%`
+            );
           }
         }
 
@@ -606,26 +638,35 @@ export async function GET(request: NextRequest) {
       }
 
       case "settings": {
-        const [{ data: shippingRow }, { data: whatsappRow }, { data: outboxRows }] =
-          await Promise.all([
-            admin
-              .from("site_settings")
-              .select("value")
-              .eq("key", "shipping_config")
-              .maybeSingle(),
-            admin
-              .from("site_settings")
-              .select("value")
-              .eq("key", "whatsapp_config")
-              .maybeSingle(),
-            admin
-              .from("email_outbox")
-              .select(
-                "id, recipient_email, template_key, status, attempts, last_error, created_at"
-              )
-              .order("created_at", { ascending: false })
-              .limit(20),
-          ]);
+        const [
+          { data: shippingRow },
+          { data: whatsappRow },
+          { data: footerRow },
+          { data: outboxRows },
+        ] = await Promise.all([
+          admin
+            .from("site_settings")
+            .select("value")
+            .eq("key", "shipping_config")
+            .maybeSingle(),
+          admin
+            .from("site_settings")
+            .select("value")
+            .eq("key", "whatsapp_config")
+            .maybeSingle(),
+          admin
+            .from("site_settings")
+            .select("value")
+            .eq("key", "footer_config")
+            .maybeSingle(),
+          admin
+            .from("email_outbox")
+            .select(
+              "id, recipient_email, template_key, status, attempts, last_error, created_at"
+            )
+            .order("created_at", { ascending: false })
+            .limit(20),
+        ]);
 
         const rawShipping = shippingRow?.value as
           | Record<string, unknown>
@@ -653,6 +694,26 @@ export async function GET(request: NextRequest) {
             ? rawWhatsapp.store_note
             : "";
 
+        const rawFooter = footerRow?.value as
+          | Record<string, unknown>
+          | undefined;
+        const rawBusiness =
+          rawFooter?.business_details &&
+          typeof rawFooter.business_details === "object" &&
+          !Array.isArray(rawFooter.business_details)
+            ? (rawFooter.business_details as Record<string, unknown>)
+            : {};
+
+        const businessDetails = {
+          address:
+            typeof rawBusiness.address === "string" ? rawBusiness.address : "",
+          phone: typeof rawBusiness.phone === "string" ? rawBusiness.phone : "",
+          email: typeof rawBusiness.email === "string" ? rawBusiness.email : "",
+          hours: typeof rawBusiness.hours === "string" ? rawBusiness.hours : "",
+          mapUrl:
+            typeof rawBusiness.map_url === "string" ? rawBusiness.map_url : "",
+        };
+
         return NextResponse.json({
           success: true,
           data: {
@@ -661,6 +722,7 @@ export async function GET(request: NextRequest) {
             whatsappNumber,
             whatsappEnabled,
             whatsappStoreNote,
+            businessDetails,
             outboxRows: outboxRows ?? [],
           },
         });
