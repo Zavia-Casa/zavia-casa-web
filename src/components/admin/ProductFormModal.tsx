@@ -1473,22 +1473,13 @@ function ProductFormModalContent({
                             const tabHex = colorHexByName.get(
                               colorName.trim().toLowerCase()
                             );
-                            const colorStock = variants
-                              .filter(
-                                (v) =>
-                                  v.isActive &&
-                                  v.color.trim().toLowerCase() ===
-                                    colorName.trim().toLowerCase()
-                              )
-                              .reduce(
-                                (sum, v) =>
-                                  sum +
-                                  Math.max(
-                                    0,
-                                    Number.parseInt(v.stock || "0", 10) || 0
-                                  ),
-                                0
-                              );
+                            const isColorInStock = variants.some(
+                              (v) =>
+                                v.isActive &&
+                                v.color.trim().toLowerCase() ===
+                                  colorName.trim().toLowerCase() &&
+                                (Number.parseInt(v.stock || "0", 10) || 0) > 0
+                            );
 
                             return (
                               <button
@@ -1517,10 +1508,12 @@ function ProductFormModalContent({
                                     "rounded-full px-1.5 py-0.5 text-[10px]",
                                     isCurrent
                                       ? "bg-cream-light/20 text-cream-light"
-                                      : "bg-ivory text-muted"
+                                      : isColorInStock
+                                        ? "bg-[#E8EFE6] text-[#2F5233]"
+                                        : "bg-[#F6EAE7] text-[#8A2C2C]"
                                   )}
                                 >
-                                  {colorStock}
+                                  {isColorInStock ? "In Stock" : "Out of Stock"}
                                 </span>
                               </button>
                             );

@@ -51,8 +51,8 @@ export default function AdminOverviewPage() {
               },
               { label: "Shipped Orders", value: String(data.shippedOrders) },
               {
-                label: "Low-Stock Variants (≤5)",
-                value: String(data.lowStockCount),
+                label: "Out-of-Stock Variants",
+                value: String(data.outOfStockCount),
               },
             ].map((card) => (
               <div
