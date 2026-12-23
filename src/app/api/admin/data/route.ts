@@ -5,7 +5,6 @@ import {
   parsePromoBannersRecord,
 } from "@/lib/catalog";
 import { createAdminClient } from "@/lib/supabase/server";
-import { LOW_STOCK_THRESHOLD } from "@/lib/admin/product-utils";
 import { toSafeErrorPayload, ValidationError } from "@/lib/errors";
 import type { OrderStatus } from "@/types/database";
 
@@ -58,7 +57,7 @@ export async function GET(request: NextRequest) {
           { count: whatsappOrders },
           { count: pendingOrders },
           { count: shippedOrders },
-          { count: lowStockCount },
+          { count: outOfStockCount },
           { count: pendingEmails },
           { data: paidOrders },
           { data: recentOrders },
@@ -80,7 +79,7 @@ export async function GET(request: NextRequest) {
           admin
             .from("product_variants")
             .select("id", { count: "exact", head: true })
-            .lte("stock_quantity", 5)
+            .eq("stock_quantity", 0)
             .eq("is_active", true),
           admin
             .from("email_outbox")
@@ -132,7 +131,7 @@ export async function GET(request: NextRequest) {
             whatsappOrders: whatsappOrders ?? 0,
             pendingOrders: pendingOrders ?? 0,
             shippedOrders: shippedOrders ?? 0,
-            lowStockCount: lowStockCount ?? 0,
+            outOfStockCount: outOfStockCount ?? 0,
             pendingEmails: pendingEmails ?? 0,
             recentOrders: (recentOrders ?? []).map((o) => ({
               ...o,
@@ -281,9 +280,7 @@ export async function GET(request: NextRequest) {
           rawStatus === "active" || rawStatus === "draft" ? rawStatus : "all";
         const rawStock = sp.get("stock")?.trim();
         const stock =
-          rawStock === "in_stock" ||
-          rawStock === "low_stock" ||
-          rawStock === "out_of_stock"
+          rawStock === "in_stock" || rawStock === "out_of_stock"
             ? rawStock
             : "all";
         const sort = parseProductSort(sp.get("sort")?.trim() ?? null);
@@ -317,13 +314,13 @@ export async function GET(request: NextRequest) {
             .order("display_order", { ascending: true }),
         ]);
 
-        const stockByProduct = new Map<string, number>();
+        const inStockByProduct = new Map<string, boolean>();
         for (const v of allVariantsMeta ?? []) {
-          const prev = stockByProduct.get(v.product_id) ?? 0;
-          if (v.is_active) {
-            stockByProduct.set(v.product_id, prev + v.stock_quantity);
-          } else if (!stockByProduct.has(v.product_id)) {
-            stockByProduct.set(v.product_id, 0);
+          const prev = inStockByProduct.get(v.product_id) ?? false;
+          if (v.is_active && v.stock_quantity > 0) {
+            inStockByProduct.set(v.product_id, true);
+          } else if (!inStockByProduct.has(v.product_id)) {
+            inStockByProduct.set(v.product_id, prev);
           }
         }
 
@@ -331,10 +328,9 @@ export async function GET(request: NextRequest) {
         const totalProducts = allMeta.length;
         const activeProducts = allMeta.filter((p) => p.is_active).length;
         const draftProducts = totalProducts - activeProducts;
-        const lowStockProducts = allMeta.filter((p) => {
-          const qty = stockByProduct.get(p.id) ?? 0;
-          return qty <= LOW_STOCK_THRESHOLD;
-        }).length;
+        const outOfStockProducts = allMeta.filter(
+          (p) => !(inStockByProduct.get(p.id) ?? false)
+        ).length;
 
         let query = admin.from("products").select("*", { count: "exact" });
 
@@ -350,11 +346,8 @@ export async function GET(request: NextRequest) {
         if (stock !== "all") {
           const matchingStockIds = allMeta
             .filter((p) => {
-              const qty = stockByProduct.get(p.id) ?? 0;
-              if (stock === "out_of_stock") return qty === 0;
-              if (stock === "low_stock")
-                return qty > 0 && qty <= LOW_STOCK_THRESHOLD;
-              return qty > LOW_STOCK_THRESHOLD;
+              const inStock = inStockByProduct.get(p.id) ?? false;
+              return stock === "out_of_stock" ? !inStock : inStock;
             })
             .map((p) => p.id);
 
@@ -370,7 +363,7 @@ export async function GET(request: NextRequest) {
                   totalProducts,
                   activeProducts,
                   draftProducts,
-                  lowStockProducts,
+                  outOfStockProducts,
                 },
                 pagination: { page: 1, pageSize, total: 0, totalPages: 1 },
                 filters: { q, category, status, stock, sort },
@@ -476,7 +469,7 @@ export async function GET(request: NextRequest) {
               totalProducts,
               activeProducts,
               draftProducts,
-              lowStockProducts,
+              outOfStockProducts,
             },
             pagination: {
               page: Math.min(page, totalPages),

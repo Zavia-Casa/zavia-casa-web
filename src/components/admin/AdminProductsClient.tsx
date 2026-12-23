@@ -34,7 +34,6 @@ import {
   type CategoryOption,
 } from "@/components/admin/ProductFormModal";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
-import { LOW_STOCK_THRESHOLD } from "@/lib/admin/product-utils";
 import { cn, formatMoney } from "@/lib/utils";
 import type { AdminProductSort } from "@/app/admin/(console)/products/page";
 
@@ -47,7 +46,7 @@ interface AdminProductsClientProps {
     totalProducts: number;
     activeProducts: number;
     draftProducts: number;
-    lowStockProducts: number;
+    outOfStockProducts: number;
   };
   pagination: {
     page: number;
@@ -59,17 +58,13 @@ interface AdminProductsClientProps {
     q: string;
     category: string;
     status: "all" | "active" | "draft";
-    stock: "all" | "in_stock" | "low_stock" | "out_of_stock";
+    stock: "all" | "in_stock" | "out_of_stock";
     sort: AdminProductSort;
   };
 }
 
-function getProductStock(product: AdminProductRecord): number {
-  if (product.variants.length === 0) return 0;
-  return product.variants.reduce(
-    (sum, v) => (v.is_active ? sum + v.stock_quantity : sum),
-    0
-  );
+function isProductInStock(product: AdminProductRecord): boolean {
+  return product.variants.some((v) => v.is_active && v.stock_quantity > 0);
 }
 
 function getPrimarySku(product: AdminProductRecord): string {
@@ -290,15 +285,17 @@ export function AdminProductsClient({
         </div>
         <div className="rounded-[8px] bg-cream-light p-4 sm:p-5">
           <p className="text-[11px] uppercase tracking-[0.15em] text-muted">
-            Low Stock
+            Out of Stock
           </p>
           <p
             className={cn(
               "mt-2 font-serif text-2xl sm:text-3xl",
-              summary.lowStockProducts > 0 ? "text-[#8A2C2C]" : "text-foreground"
+              summary.outOfStockProducts > 0
+                ? "text-[#8A2C2C]"
+                : "text-foreground"
             )}
           >
-            {summary.lowStockProducts}
+            {summary.outOfStockProducts}
           </p>
         </div>
       </div>
@@ -360,11 +357,7 @@ export function AdminProductsClient({
               value={filters.stock}
               onChange={(e) =>
                 applyFilter({
-                  stock: e.target.value as
-                    | "all"
-                    | "in_stock"
-                    | "low_stock"
-                    | "out_of_stock",
+                  stock: e.target.value as "all" | "in_stock" | "out_of_stock",
                   page: 1,
                 })
               }
@@ -372,9 +365,8 @@ export function AdminProductsClient({
               className="w-full rounded-[6px] bg-background px-3 py-2 text-xs text-foreground ring-1 ring-border-strong/50 focus:outline-none focus:ring-2 focus:ring-chocolate"
             >
               <option value="all">All Stock</option>
-              <option value="in_stock">In Stock (&gt;{LOW_STOCK_THRESHOLD})</option>
-              <option value="low_stock">Low Stock (1–{LOW_STOCK_THRESHOLD})</option>
-              <option value="out_of_stock">Out of Stock (0)</option>
+              <option value="in_stock">In Stock</option>
+              <option value="out_of_stock">Out of Stock</option>
             </select>
           </div>
 
@@ -473,7 +465,7 @@ export function AdminProductsClient({
               </thead>
               <tbody>
                 {products.map((product, index) => {
-                  const totalStock = getProductStock(product);
+                  const inStock = isProductInStock(product);
                   const primaryImg =
                     product.variants.find(
                       (v) =>
@@ -563,16 +555,12 @@ export function AdminProductsClient({
                         <span
                           className={cn(
                             "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-                            totalStock === 0
-                              ? "bg-[#F6EAE7] text-[#8A2C2C]"
-                              : totalStock <= LOW_STOCK_THRESHOLD
-                                ? "bg-[#F8F1E1] text-[#8A5A19]"
-                                : "bg-ivory text-foreground"
+                            inStock
+                              ? "bg-[#E8EFE6] text-[#2F5233]"
+                              : "bg-[#F6EAE7] text-[#8A2C2C]"
                           )}
                         >
-                          {totalStock === 0
-                            ? "Out of stock"
-                            : `${totalStock} in stock`}
+                          {inStock ? "In Stock" : "Out of Stock"}
                         </span>
                       </td>
 
@@ -658,7 +646,7 @@ export function AdminProductsClient({
           {/* Mobile Responsive Cards */}
           <div className="md:hidden space-y-3">
             {products.map((product) => {
-              const totalStock = getProductStock(product);
+              const inStock = isProductInStock(product);
               const primaryImg =
                     product.variants.find(
                       (v) =>
@@ -735,16 +723,12 @@ export function AdminProductsClient({
                         <span
                           className={cn(
                             "rounded-full px-2 py-0.5 text-[10px] font-medium",
-                            totalStock === 0
-                              ? "bg-[#F6EAE7] text-[#8A2C2C]"
-                              : totalStock <= LOW_STOCK_THRESHOLD
-                                ? "bg-[#F8F1E1] text-[#8A5A19]"
-                                : "bg-ivory text-foreground"
+                            inStock
+                              ? "bg-[#E8EFE6] text-[#2F5233]"
+                              : "bg-[#F6EAE7] text-[#8A2C2C]"
                           )}
                         >
-                          {totalStock === 0
-                            ? "Out of stock"
-                            : `${totalStock} in stock`}
+                          {inStock ? "In Stock" : "Out of Stock"}
                         </span>
                         {product.is_featured && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-medium text-chocolate">

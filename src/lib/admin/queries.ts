@@ -8,7 +8,7 @@ export interface AdminOverviewData {
   whatsappOrders: number;
   pendingOrders: number;
   shippedOrders: number;
-  lowStockCount: number;
+  outOfStockCount: number;
   pendingEmails: number;
   recentOrders: {
     id: string;
@@ -132,7 +132,7 @@ export interface AdminProductsData {
     totalProducts: number;
     activeProducts: number;
     draftProducts: number;
-    lowStockProducts: number;
+    outOfStockProducts: number;
   };
   pagination: {
     page: number;
@@ -144,7 +144,7 @@ export interface AdminProductsData {
     q: string;
     category: string;
     status: "all" | "active" | "draft";
-    stock: "all" | "in_stock" | "low_stock" | "out_of_stock";
+    stock: "all" | "in_stock" | "out_of_stock";
     sort: "newest" | "oldest" | "price_asc" | "price_desc" | "name_asc";
   };
 }
