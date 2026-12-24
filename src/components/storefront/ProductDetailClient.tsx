@@ -84,7 +84,7 @@ export function ProductDetailClient({
   const cartQuantity = cartItem?.quantity ?? 0;
   const isInCart = cartQuantity > 0;
 
-  const { images, commonImagesCount } = useMemo(() => {
+  const images = useMemo(() => {
     const commonImgs = (product.commonImages ?? product.images).filter(
       (img) => !img.cloudinary_url.trim().startsWith("/images/")
     );
@@ -105,26 +105,15 @@ export function ProductDetailClient({
           ).filter((img) => !img.cloudinary_url.trim().startsWith("/images/"));
 
     const seenUrls = new Set<string>();
-    const commonUnique: typeof commonImgs = [];
-    for (const img of commonImgs) {
+    const combined: typeof commonImgs = [];
+    for (const img of [...colorFallbackVariantImgs, ...commonImgs]) {
       const url = img.cloudinary_url.trim();
       if (!url || seenUrls.has(url)) continue;
       seenUrls.add(url);
-      commonUnique.push(img);
+      combined.push(img);
     }
 
-    const variantUnique: typeof commonImgs = [];
-    for (const img of colorFallbackVariantImgs) {
-      const url = img.cloudinary_url.trim();
-      if (!url || seenUrls.has(url)) continue;
-      seenUrls.add(url);
-      variantUnique.push(img);
-    }
-
-    return {
-      images: [...commonUnique, ...variantUnique],
-      commonImagesCount: commonUnique.length,
-    };
+    return combined;
   }, [
     selectedVariant,
     selectedColor,
@@ -432,17 +421,7 @@ export function ProductDetailClient({
                           setSelectedSize(firstInStockForColor.size);
                         }
                       }
-                      const hasColorImages = product.variants.some(
-                        (v) =>
-                          v.color === color &&
-                          (v.images ?? []).some(
-                            (img) =>
-                              !img.cloudinary_url.trim().startsWith("/images/")
-                          )
-                      );
-                      setActiveImageIndex(
-                        hasColorImages ? commonImagesCount : 0
-                      );
+                      setActiveImageIndex(0);
                       setDraftQuantity(1);
                     }}
                     className={cn(
