@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
 import { createPublicAnonClient } from "@/lib/supabase/public";
 import type { PaginatedResult } from "@/types";
@@ -1039,7 +1040,21 @@ export async function getAllActiveCatalogProducts(): Promise<CatalogProduct[]> {
   return hydrateCatalogProducts(supabase, products);
 }
 
-export async function getActiveProductBySlug(
+async function getCatalogColorsCached(): Promise<
+  { id: string; name: string; hex_code: string }[]
+> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("catalog");
+
+  const supabase = createPublicAnonClient();
+  if (!supabase) return [];
+
+  const { data } = await supabase.from("colors").select("id, name, hex_code");
+  return data ?? [];
+}
+
+async function fetchActiveProductBySlugCached(
   slug: string
 ): Promise<CatalogProduct | null> {
   "use cache";
@@ -1069,7 +1084,7 @@ export async function getActiveProductBySlug(
 
   if (!product) return null;
 
-  const [{ data: images }, { data: variants }, { data: features }, { data: colors }] =
+  const [{ data: images }, { data: variants }, { data: features }, colors] =
     await Promise.all([
       supabase
         .from("product_images")
@@ -1090,14 +1105,12 @@ export async function getActiveProductBySlug(
         .select("id, feature_key, feature_value, display_order")
         .eq("product_id", product.id)
         .order("display_order", { ascending: true }),
-      supabase.from("colors").select("id, name, hex_code"),
+      getCatalogColorsCached(),
     ]);
 
-  const colorHexById = new Map(
-    (colors ?? []).map((c) => [c.id, c.hex_code])
-  );
+  const colorHexById = new Map(colors.map((c) => [c.id, c.hex_code]));
   const colorHexByName = new Map(
-    (colors ?? []).map((c) => [c.name.trim().toLowerCase(), c.hex_code])
+    colors.map((c) => [c.name.trim().toLowerCase(), c.hex_code])
   );
 
   const allImages = (images ?? []).filter((img) => {
@@ -1130,7 +1143,9 @@ export async function getActiveProductBySlug(
   };
 }
 
-export async function getRelatedProductsByCategory(
+export const getActiveProductBySlug = cache(fetchActiveProductBySlugCached);
+
+async function fetchRelatedProductsByCategoryCached(
   categoryId: string,
   excludeProductId: string,
   limit = 4
@@ -1167,3 +1182,7 @@ export async function getRelatedProductsByCategory(
   if (!products || products.length === 0) return [];
   return hydrateCatalogProducts(supabase, products);
 }
+
+export const getRelatedProductsByCategory = cache(
+  fetchRelatedProductsByCategoryCached
+);

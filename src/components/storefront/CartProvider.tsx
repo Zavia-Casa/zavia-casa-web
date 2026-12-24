@@ -83,11 +83,18 @@ function writeGuestCart(entries: GuestCartEntry[]) {
   }
 }
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
+export function CartProvider({
+  children,
+  initialShippingConfig = null,
+}: {
+  children: React.ReactNode;
+  initialShippingConfig?: ShippingConfig | null;
+}) {
   const [items, setItems] = useState<CartLineItem[]>([]);
   const [subtotalPaise, setSubtotalPaise] = useState(0);
-  const [shippingConfig, setShippingConfig] =
-    useState<ShippingConfig | null>(null);
+  const [shippingConfig, setShippingConfig] = useState<ShippingConfig | null>(
+    initialShippingConfig
+  );
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);

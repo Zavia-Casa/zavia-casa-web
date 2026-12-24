@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
 import { createPublicAnonClient } from "@/lib/supabase/public";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -7,7 +8,7 @@ import {
   type SizeChartsConfig,
 } from "@/lib/size-chart";
 
-export async function getSizeChartsConfig(): Promise<SizeChartsConfig> {
+async function fetchSizeChartsConfigCached(): Promise<SizeChartsConfig> {
   "use cache";
   cacheLife("minutes");
   cacheTag("settings");
@@ -39,6 +40,8 @@ export async function getSizeChartsConfig(): Promise<SizeChartsConfig> {
 
   return parseSizeChartsConfig(data.value);
 }
+
+export const getSizeChartsConfig = cache(fetchSizeChartsConfigCached);
 
 /**
  * Resolves the effective Size Chart for a storefront product:

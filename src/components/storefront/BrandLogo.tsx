@@ -24,8 +24,8 @@ export function BrandLogo({ className, size = "md", priority = false }: BrandLog
       <Image
         src="/logo/logo.png"
         alt="ZAVIA CASA — Fashion & Intimates"
-        width={1315}
-        height={1197}
+        width={420}
+        height={382}
         priority={priority}
         sizes="(min-width: 640px) 160px, 120px"
         className={cn("w-auto object-contain", SIZE_CLASSES[size])}

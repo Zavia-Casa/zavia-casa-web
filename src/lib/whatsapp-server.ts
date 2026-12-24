@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
 import { createPublicAnonClient } from "@/lib/supabase/public";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -33,7 +34,7 @@ export function parseWhatsAppConfigRecord(raw: unknown): WhatsAppConfig | null {
  * Uses the admin client when SUPABASE_SERVICE_ROLE_KEY is present so reads
  * continue working seamlessly before RLS migration 0002 is applied.
  */
-export async function getWhatsAppConfig(): Promise<WhatsAppConfig | null> {
+async function fetchWhatsAppConfigCached(): Promise<WhatsAppConfig | null> {
   "use cache";
   cacheLife("minutes");
   cacheTag("whatsapp-config");
@@ -63,3 +64,5 @@ export async function getWhatsAppConfig(): Promise<WhatsAppConfig | null> {
 
   return parseWhatsAppConfigRecord(data.value);
 }
+
+export const getWhatsAppConfig = cache(fetchWhatsAppConfigCached);
