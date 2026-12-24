@@ -22,10 +22,13 @@ import {
 import {
   isTrustedProductImageUrl,
   MAX_PRODUCT_IMAGES,
+  MAX_VARIANT_COMMON_IMAGES,
   MAX_VARIANT_IMAGES,
 } from "@/lib/admin/product-utils";
 import { deleteCloudinaryImagesByUrls } from "@/lib/cloudinary";
+import { parseSizeChartsConfig } from "@/lib/size-chart";
 import type { ActionResult } from "@/types";
+import type { Json } from "@/types/database";
 
 const categorySchema = z.object({
   id: uuidSchema.optional(),
@@ -154,7 +157,41 @@ export async function safeDeleteProductAction(
       .filter((u): u is string => typeof u === "string" && u.length > 0);
     await deleteCloudinaryImagesByUrls(urlsToDelete);
 
+    // Remove any per-product size chart override
+    const { data: sizeChartsRow } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "size_charts_config")
+      .maybeSingle();
+    if (
+      sizeChartsRow?.value &&
+      typeof sizeChartsRow.value === "object" &&
+      !Array.isArray(sizeChartsRow.value)
+    ) {
+      const existingVal = sizeChartsRow.value as Record<string, unknown>;
+      const rawOverrides = existingVal.product_overrides;
+      if (
+        rawOverrides &&
+        typeof rawOverrides === "object" &&
+        !Array.isArray(rawOverrides) &&
+        cleanId in (rawOverrides as Record<string, unknown>)
+      ) {
+        const nextOverrides = { ...(rawOverrides as Record<string, unknown>) };
+        delete nextOverrides[cleanId];
+        await admin
+          .from("site_settings")
+          .update({
+            value: {
+              ...existingVal,
+              product_overrides: nextOverrides,
+            } as unknown as Json,
+          })
+          .eq("key", "size_charts_config");
+      }
+    }
+
     updateTag("catalog");
+    updateTag("settings");
     revalidatePath("/admin/products");
     revalidatePath("/shop");
     revalidatePath("/");
@@ -215,6 +252,23 @@ const completeVariantSchema = z.object({
     .default([]),
 });
 
+const productSizeChartSchema = z.object({
+  columns: z
+    .array(z.string().trim().min(1).max(40))
+    .min(1, "At least one measurement column is required.")
+    .max(8),
+  rows: z
+    .array(
+      z.object({
+        size: z.string().trim().min(1).max(20),
+        values: z.array(z.string().trim().max(30)).max(8),
+      })
+    )
+    .min(1, "At least one size row is required.")
+    .max(20),
+  note: z.string().trim().max(160).optional(),
+});
+
 const saveAdminProductSchema = z.object({
   id: uuidSchema.optional(),
   productType: z.enum(["single", "variants"]).default("single"),
@@ -227,6 +281,8 @@ const saveAdminProductSchema = z.object({
   compareAtPricePaise: nonNegativeIntSchema.nullable().optional(),
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
+  sizeChartMode: z.enum(["default", "custom", "none"]).optional(),
+  customSizeChart: productSizeChartSchema.nullable().optional(),
   images: z
     .array(completeImageSchema)
     .max(MAX_PRODUCT_IMAGES, `Maximum ${MAX_PRODUCT_IMAGES} product images allowed.`)
@@ -248,7 +304,7 @@ export async function saveAdminProductAction(
   input: SaveAdminProductInput
 ): Promise<ActionResult<{ id: string; slug: string }>> {
   try {
-    await requireAdminUser();
+    const adminUser = await requireAdminUser();
     const parsed = parseWithSchema(saveAdminProductSchema, input);
     const admin = createAdminClient();
 
@@ -274,21 +330,28 @@ export async function saveAdminProductAction(
       );
     }
 
-    // Enforce maximum 5 unique images per product across general + variant images
+    // Enforce image limits:
+    // - Single product: up to 5 product images
+    // - Product with variants: up to 2 common images + up to 2 images per variant
+    if (
+      parsed.productType === "variants" &&
+      parsed.images.length > MAX_VARIANT_COMMON_IMAGES
+    ) {
+      throw new ValidationError(
+        `Maximum ${MAX_VARIANT_COMMON_IMAGES} common images allowed for variant products.`,
+        {
+          images: [
+            `Maximum ${MAX_VARIANT_COMMON_IMAGES} common images allowed for variant products.`,
+          ],
+        }
+      );
+    }
     const incomingUniqueImageUrls = new Set<string>([
       ...parsed.images.map((img) => img.cloudinaryUrl.trim()),
       ...parsed.variants.flatMap((v) =>
         v.images.map((img) => img.cloudinaryUrl.trim())
       ),
     ]);
-    if (incomingUniqueImageUrls.size > MAX_PRODUCT_IMAGES) {
-      throw new ValidationError(
-        `Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`,
-        {
-          images: [`Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`],
-        }
-      );
-    }
 
     // Validate image URLs on the server (Supabase Storage, Cloudinary, or existing /images/*)
     const imageValidationOptions = {
@@ -665,6 +728,71 @@ export async function saveAdminProductAction(
     );
     if (removedImageUrls.length > 0) {
       await deleteCloudinaryImagesByUrls(removedImageUrls);
+    }
+
+    // 5. Sync per-product Size Chart configuration (default / custom / none)
+    if (parsed.sizeChartMode) {
+      const { data: scRow } = await admin
+        .from("site_settings")
+        .select("value")
+        .eq("key", "size_charts_config")
+        .maybeSingle();
+
+      const existingRaw =
+        scRow?.value &&
+        typeof scRow.value === "object" &&
+        !Array.isArray(scRow.value)
+          ? (scRow.value as Record<string, unknown>)
+          : {};
+      const parsedConfig = parseSizeChartsConfig(existingRaw);
+      const existingOverrides =
+        existingRaw.product_overrides &&
+        typeof existingRaw.product_overrides === "object" &&
+        !Array.isArray(existingRaw.product_overrides)
+          ? { ...(existingRaw.product_overrides as Record<string, unknown>) }
+          : {};
+
+      if (parsed.sizeChartMode === "custom" && parsed.customSizeChart) {
+        const normalizedRows = parsed.customSizeChart.rows.map((r) => ({
+          size: r.size,
+          values: parsed.customSizeChart!.columns.map(
+            (_, idx) => r.values[idx] ?? ""
+          ),
+        }));
+        existingOverrides[savedProductId] = {
+          mode: "custom",
+          custom_chart: {
+            columns: parsed.customSizeChart.columns,
+            rows: normalizedRows,
+            note:
+              parsed.customSizeChart.note || "Garment Measurements in Inches",
+          },
+        };
+      } else {
+        existingOverrides[savedProductId] = {
+          mode: parsed.sizeChartMode,
+        };
+      }
+
+      await admin.from("site_settings").upsert(
+        {
+          key: "size_charts_config",
+          value: {
+            ...existingRaw,
+            default_chart: existingRaw.default_chart ?? {
+              columns: parsedConfig.defaultChart.columns,
+              rows: parsedConfig.defaultChart.rows,
+              note:
+                parsedConfig.defaultChart.note ||
+                "Garment Measurements in Inches",
+            },
+            product_overrides: existingOverrides,
+          } as unknown as Json,
+          updated_by: adminUser.id,
+        },
+        { onConflict: "key" }
+      );
+      updateTag("settings");
     }
 
     updateTag("catalog");

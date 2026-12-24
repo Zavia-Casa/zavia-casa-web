@@ -18,13 +18,21 @@ import {
   ProductMediaManager,
   type ManagedMediaItem,
 } from "@/components/admin/ProductMediaManager";
+import { SizeChartEditor } from "@/components/admin/SizeChartEditor";
 import type { AdminColorOption, AdminSizeOption } from "@/lib/admin/queries";
 import {
+  cloneSizeChart,
+  type SizeChartData,
+  type SizeChartMode,
+} from "@/lib/size-chart";
+import {
   calculateDiscountPercent,
+  claimUniqueSku,
   generateProductSku,
   generateSlug,
   generateVariantSku,
   MAX_PRODUCT_IMAGES,
+  MAX_VARIANT_COMMON_IMAGES,
   MAX_VARIANT_IMAGES,
   paiseToRupeesInput,
   rupeesToPaise,
@@ -74,6 +82,8 @@ export interface AdminProductRecord {
   is_active: boolean;
   is_featured: boolean;
   product_type?: "single" | "variants";
+  sizeChartMode?: SizeChartMode;
+  customSizeChart?: SizeChartData | null;
   created_at: string;
   images: AdminProductImageRow[];
   features?: AdminProductFeatureRow[];
@@ -109,6 +119,7 @@ interface ProductFormModalProps {
   categories: CategoryOption[];
   sizes: AdminSizeOption[];
   colors: AdminColorOption[];
+  defaultSizeChart: SizeChartData;
   onClose: () => void;
   onSaved: (message: string) => void;
 }
@@ -160,6 +171,7 @@ export function ProductFormModal({
   categories,
   sizes,
   colors,
+  defaultSizeChart,
   onClose,
   onSaved,
 }: ProductFormModalProps) {
@@ -171,6 +183,7 @@ export function ProductFormModal({
       categories={categories}
       initialSizes={sizes}
       initialColors={colors}
+      defaultSizeChart={defaultSizeChart}
       onClose={onClose}
       onSaved={onSaved}
     />
@@ -182,6 +195,7 @@ function ProductFormModalContent({
   categories,
   initialSizes,
   initialColors,
+  defaultSizeChart,
   onClose,
   onSaved,
 }: {
@@ -189,6 +203,7 @@ function ProductFormModalContent({
   categories: CategoryOption[];
   initialSizes: AdminSizeOption[];
   initialColors: AdminColorOption[];
+  defaultSizeChart: SizeChartData;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
@@ -217,6 +232,14 @@ function ProductFormModalContent({
   const [isActive, setIsActive] = useState(product ? product.is_active : true);
   const [isFeatured, setIsFeatured] = useState(
     product ? product.is_featured : false
+  );
+  const [sizeChartMode, setSizeChartMode] = useState<SizeChartMode>(
+    product?.sizeChartMode ?? "default"
+  );
+  const [customSizeChart, setCustomSizeChart] = useState<SizeChartData>(() =>
+    product?.customSizeChart
+      ? cloneSizeChart(product.customSizeChart)
+      : cloneSizeChart(defaultSizeChart)
   );
 
   // 3. Single Product Pricing (Regular Price + optional Sale Price)
@@ -469,6 +492,16 @@ function ProductFormModalContent({
         regularPriceInr || prev[0]?.originalPriceInr || "";
       const defaultSalePrice = salePriceInr || prev[0]?.salePriceInr || "";
       const nextList: VariantDraft[] = [];
+      const usedSkus = new Set<string>();
+      for (const color of nextColors) {
+        for (const size of nextSizes) {
+          const existing = existingByKey.get(pairKey(color, size));
+          if (existing?.sku.trim()) {
+            usedSkus.add(existing.sku.trim().toUpperCase());
+          }
+        }
+      }
+
       let idx = 0;
 
       for (const color of nextColors) {
@@ -481,11 +514,12 @@ function ProductFormModalContent({
           if (existing) {
             nextList.push(existing);
           } else {
+            const rawSku = generateVariantSku(name || slug, size, color, idx);
             nextList.push({
               localId: `var-${Date.now()}-${idx}`,
               color,
               size,
-              sku: generateVariantSku(name || slug, size, color, idx),
+              sku: claimUniqueSku(rawSku, usedSkus),
               skuManuallyEdited: false,
               originalPriceInr: sharedOriginalPrice ?? defaultOriginalPrice,
               salePriceInr: sharedSalePrice ?? defaultSalePrice,
@@ -541,16 +575,24 @@ function ProductFormModalContent({
     if (!simpleSkuManuallyEdited) {
       setSimpleSku(generateProductSku(nextName));
     }
-    setVariants((prev) =>
-      prev.map((v, idx) =>
+    setVariants((prev) => {
+      const usedSkus = new Set<string>(
+        prev
+          .filter((v) => v.skuManuallyEdited && v.sku.trim())
+          .map((v) => v.sku.trim().toUpperCase())
+      );
+      return prev.map((v, idx) =>
         v.skuManuallyEdited
           ? v
           : {
               ...v,
-              sku: generateVariantSku(nextName || slug, v.size, v.color, idx),
+              sku: claimUniqueSku(
+                generateVariantSku(nextName || slug, v.size, v.color, idx),
+                usedSkus
+              ),
             }
-      )
-    );
+      );
+    });
   }
 
   function updateVariant(localId: string, patch: Partial<VariantDraft>) {
@@ -697,19 +739,20 @@ function ProductFormModalContent({
       return;
     }
 
-    const readyMainImages =
+    const maxCommonAllowed =
       productType === "single"
-        ? mediaItems
-            .filter(
-              (m) => m.status === "ready" && m.cloudinaryUrl.trim().length > 0
-            )
-            .map((m, idx) => ({
-              ...(m.id ? { id: m.id } : {}),
-              cloudinaryUrl: m.cloudinaryUrl.trim(),
-              altText: m.altText.trim() || cleanName,
-              displayOrder: idx,
-            }))
-        : [];
+        ? MAX_PRODUCT_IMAGES
+        : MAX_VARIANT_COMMON_IMAGES;
+
+    const readyMainImages = mediaItems
+      .filter((m) => m.status === "ready" && m.cloudinaryUrl.trim().length > 0)
+      .slice(0, maxCommonAllowed)
+      .map((m, idx) => ({
+        ...(m.id ? { id: m.id } : {}),
+        cloudinaryUrl: m.cloudinaryUrl.trim(),
+        altText: m.altText.trim() || cleanName,
+        displayOrder: idx,
+      }));
 
     const cleanedFeatures: { featureKey: string; featureValue: string }[] = [];
     for (let i = 0; i < features.length; i++) {
@@ -807,6 +850,7 @@ function ProductFormModalContent({
         sellingPaise: number;
         compareAtPaise: number | null;
       }[] = [];
+      const usedSubmitSkus = new Set<string>();
       for (let i = 0; i < variants.length; i++) {
         const v = variants[i];
         const color = v.color.trim();
@@ -826,8 +870,14 @@ function ProductFormModalContent({
           : null;
         const vStock =
           v.stock.trim() === "" ? Number.NaN : Number.parseInt(v.stock, 10);
-        const sku =
+        const rawSku =
           v.sku.trim() || generateVariantSku(cleanName, size, color, i);
+        const sku = v.skuManuallyEdited
+          ? rawSku
+          : claimUniqueSku(rawSku, usedSubmitSkus);
+        if (v.skuManuallyEdited) {
+          usedSubmitSkus.add(sku.trim().toUpperCase());
+        }
 
         if (!color || !size) {
           setFormError(`Variant #${i + 1} requires both a color and a size.`);
@@ -912,6 +962,8 @@ function ProductFormModalContent({
         compareAtPricePaise: finalCompareAtPaise,
         isActive,
         isFeatured,
+        sizeChartMode,
+        customSizeChart: sizeChartMode === "custom" ? customSizeChart : null,
         images: readyMainImages,
         features: cleanedFeatures,
         variants: finalVariants,
@@ -1523,30 +1575,19 @@ function ProductFormModalContent({
 
                       {effectiveColor && (
                         <>
-                          {/* Color-Wise Multiple Image Upload (Shared Across All Sizes of This Color) */}
+                          {/* Color-Wise Image Upload (Up to 2 images per color/variant) */}
                           {(() => {
                             const cKey = colorKey(effectiveColor);
                             const colorItems = colorImagesByColor[cKey] ?? [];
-                            const totalVariantImages = selectedColors.reduce(
-                              (sum, c) =>
-                                sum +
-                                (colorImagesByColor[colorKey(c)]?.length ?? 0),
-                              0
-                            );
-                            const allowedForColor = Math.max(
-                              colorItems.length,
-                              MAX_PRODUCT_IMAGES -
-                                (totalVariantImages - colorItems.length)
-                            );
                             return (
                               <div className="rounded-[8px] border border-border bg-cream-light p-4 space-y-2">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span className="text-xs font-medium text-foreground">
-                                    {effectiveColor} Images
+                                    {effectiveColor} Variant Images
                                   </span>
                                   <span className="rounded-full border border-border bg-ivory px-2.5 py-0.5 text-[11px] font-medium text-foreground">
-                                    {totalVariantImages} / {MAX_PRODUCT_IMAGES}{" "}
-                                    images per product
+                                    {colorItems.length} / {MAX_VARIANT_IMAGES}{" "}
+                                    images
                                   </span>
                                 </div>
                                 <ProductMediaManager
@@ -1556,9 +1597,9 @@ function ProductFormModalContent({
                                   }
                                   productName={`${name || "Product"} ${effectiveColor}`}
                                   folder="variants"
-                                  maxImages={allowedForColor}
+                                  maxImages={MAX_VARIANT_IMAGES}
                                   title={`${effectiveColor} Images`}
-                                  subtitle={`Up to ${MAX_PRODUCT_IMAGES} images total per product.`}
+                                  subtitle={`Upload up to ${MAX_VARIANT_IMAGES} images for ${effectiveColor}. Shown on storefront when ${effectiveColor} is selected.`}
                                   compact
                                 />
                               </div>
@@ -1870,6 +1911,104 @@ function ProductFormModalContent({
               )}
             </section>
           )}
+
+          {/* 4. Common Product Images (Variants Mode: Max 2) */}
+          {productType === "variants" && (
+            <section className="rounded-[8px] border border-border bg-background p-4 sm:p-5">
+              <ProductMediaManager
+                items={mediaItems}
+                onChange={setMediaItems}
+                productName={name}
+                folder="products"
+                maxImages={MAX_VARIANT_COMMON_IMAGES}
+                title="Common Product Images"
+                subtitle={`Upload up to ${MAX_VARIANT_COMMON_IMAGES} common images (shown alongside the selected variant images on the product page • Max 1 MB each).`}
+                error={fieldErrors.images?.[0]}
+              />
+            </section>
+          )}
+
+          {/* 4B. Size Chart Configuration */}
+          <section className="rounded-[8px] border border-border bg-background p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-serif text-lg text-foreground inline-flex items-center gap-2">
+                  <Ruler className="h-4 w-4 text-chocolate" />
+                  <span>Product Size Chart</span>
+                </h3>
+                <p className="text-[11px] text-muted mt-0.5">
+                  Choose the global default size chart or customize a special size chart for this product.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {(
+                [
+                  {
+                    value: "default",
+                    title: "Default Size Chart",
+                    desc: "Uses the global chart from Admin → Sizes.",
+                  },
+                  {
+                    value: "custom",
+                    title: "Custom Size Chart",
+                    desc: "Edit special measurements for this product.",
+                  },
+                  {
+                    value: "none",
+                    title: "No Size Chart",
+                    desc: "Hide size chart on this product page.",
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = sizeChartMode === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setSizeChartMode(opt.value)}
+                    className={cn(
+                      "flex items-start gap-2.5 rounded-[7px] border p-3.5 text-left transition-colors",
+                      active
+                        ? "border-chocolate bg-ivory"
+                        : "border-border bg-cream-light hover:border-border-strong"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                        active
+                          ? "border-chocolate bg-chocolate text-cream-light"
+                          : "border-taupe/70 bg-background"
+                      )}
+                    >
+                      {active && <Check className="h-2.5 w-2.5" strokeWidth={2.5} />}
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold text-foreground leading-tight">
+                        {opt.title}
+                      </p>
+                      <p className="mt-1 text-[11px] leading-snug text-muted">
+                        {opt.desc}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {sizeChartMode === "custom" && (
+              <div className="rounded-[6px] border border-border bg-cream-light p-3.5">
+                <SizeChartEditor
+                  value={customSizeChart}
+                  onChange={setCustomSizeChart}
+                  disabled={isPending}
+                  compact
+                />
+              </div>
+            )}
+          </section>
 
           {/* 5. Dynamic Product Features (Key-Value Management) */}
           <section className="rounded-[8px] border border-border bg-background p-4 sm:p-5 space-y-4">

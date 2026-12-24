@@ -2,9 +2,12 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Ruler, Trash2, X } from "lucide-react";
 import { deleteSizeAction, upsertSizeAction } from "@/actions/admin-catalog";
+import { updateDefaultSizeChartAction } from "@/actions/admin-settings";
+import { SizeChartEditor } from "@/components/admin/SizeChartEditor";
 import { adminQueryKeys, type AdminSizesData } from "@/lib/admin/queries";
+import { cloneSizeChart, type SizeChartData } from "@/lib/size-chart";
 
 type SizeRow = AdminSizesData["sizes"][number];
 
@@ -15,9 +18,22 @@ interface SizeDraft {
   isActive: boolean;
 }
 
-export function AdminSizesClient({ sizes }: { sizes: SizeRow[] }) {
+export function AdminSizesClient({
+  sizes,
+  initialDefaultSizeChart,
+}: {
+  sizes: SizeRow[];
+  initialDefaultSizeChart: SizeChartData;
+}) {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
+  const [defaultChart, setDefaultChart] = useState<SizeChartData>(() =>
+    cloneSizeChart(initialDefaultSizeChart)
+  );
+  const [chartFeedback, setChartFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -114,6 +130,22 @@ export function AdminSizesClient({ sizes }: { sizes: SizeRow[] }) {
         return;
       }
       setFeedback({ type: "success", text: `Size "${target.name}" deleted.` });
+      invalidate();
+    });
+  }
+
+  function handleSaveDefaultChart() {
+    setChartFeedback(null);
+    startTransition(async () => {
+      const res = await updateDefaultSizeChartAction(defaultChart);
+      if (!res.success) {
+        setChartFeedback({ type: "error", text: res.error.message });
+        return;
+      }
+      setChartFeedback({
+        type: "success",
+        text: "Default size chart saved. Applied to all products using the default chart.",
+      });
       invalidate();
     });
   }
@@ -229,6 +261,53 @@ export function AdminSizesClient({ sizes }: { sizes: SizeRow[] }) {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Default Size Chart Configuration */}
+      <div className="rounded-[8px] border border-border bg-cream-light p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-chocolate/10 text-chocolate">
+              <Ruler className="h-4 w-4" strokeWidth={1.8} />
+            </span>
+            <div>
+              <h2 className="font-serif text-xl text-foreground leading-none">
+                Default Size Chart
+              </h2>
+              <p className="mt-1 text-xs text-muted">
+                Used automatically on products set to &ldquo;Default Size Chart&rdquo;. You can still customize a special size chart per product.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={handleSaveDefaultChart}
+            className="rounded-[5px] bg-chocolate px-4 py-2 text-xs font-medium text-cream-light hover:bg-espresso transition-colors disabled:opacity-60"
+          >
+            {isPending ? "Saving..." : "Save Default Size Chart"}
+          </button>
+        </div>
+
+        {chartFeedback && (
+          <div
+            role={chartFeedback.type === "error" ? "alert" : "status"}
+            className={`rounded-[6px] border px-4 py-2.5 text-xs ${
+              chartFeedback.type === "error"
+                ? "border-[#D9A7A7] bg-[#FBF2F2] text-[#8A2C2C]"
+                : "border-[#B5D3BE] bg-[#F2FBF4] text-[#1B6B46]"
+            }`}
+          >
+            {chartFeedback.text}
+          </div>
+        )}
+
+        <SizeChartEditor
+          value={defaultChart}
+          onChange={setDefaultChart}
+          disabled={isPending}
+        />
       </div>
 
       {/* Add / Edit Size Modal */}

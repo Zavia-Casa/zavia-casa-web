@@ -63,6 +63,7 @@ export interface CatalogProduct {
   is_featured: boolean;
   created_at: string;
   images: CatalogProductImage[];
+  commonImages?: CatalogProductImage[];
   features?: CatalogProductFeature[];
   variants: CatalogProductVariant[];
 }
@@ -174,14 +175,14 @@ function resolveDisplayImages(
   generalImages: CatalogProductImage[],
   variants: CatalogProductVariant[]
 ): CatalogProductImage[] {
+  if (generalImages.length > 0) {
+    return generalImages;
+  }
   const firstInStockWithImages = variants.find(
     (v) => v.is_active && v.stock_quantity > 0 && (v.images?.length ?? 0) > 0
   );
   if (firstInStockWithImages?.images?.length) {
     return firstInStockWithImages.images;
-  }
-  if (generalImages.length > 0) {
-    return generalImages;
   }
   const firstAnyWithImages = variants.find((v) => (v.images?.length ?? 0) > 0);
   return firstAnyWithImages?.images ?? [];
@@ -1123,6 +1124,7 @@ export async function getActiveProductBySlug(
   return {
     ...product,
     images: resolveDisplayImages(generalImages, enrichedVariants),
+    commonImages: generalImages,
     features: features ?? [],
     variants: enrichedVariants,
   };

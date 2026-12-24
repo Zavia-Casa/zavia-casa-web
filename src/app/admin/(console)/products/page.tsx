@@ -62,6 +62,7 @@ function AdminProductsContent() {
       categories={data.categories}
       sizes={data.sizes}
       colors={data.colors}
+      defaultSizeChart={data.defaultSizeChart}
       summary={data.summary}
       pagination={data.pagination}
       filters={data.filters}

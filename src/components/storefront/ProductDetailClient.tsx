@@ -9,28 +9,34 @@ import {
   MessageCircle,
   Minus,
   Plus,
+  Ruler,
   ShoppingBag,
   Truck,
 } from "lucide-react";
 import type { CatalogProduct } from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
+import type { SizeChartData } from "@/lib/size-chart";
 import { useCart } from "@/components/storefront/CartProvider";
+import { SizeChartModal } from "@/components/storefront/SizeChartModal";
 import { cn, formatMoney } from "@/lib/utils";
 
 interface ProductDetailClientProps {
   product: CatalogProduct;
   whatsappNumber?: string | null;
   whatsappStoreNote?: string | null;
+  sizeChart?: SizeChartData | null;
 }
 
 export function ProductDetailClient({
   product,
+  sizeChart,
 }: ProductDetailClientProps) {
   const router = useRouter();
   const { items, addItem, updateQuantity, openDrawer, shippingConfig } =
     useCart();
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [sizeChartOpen, setSizeChartOpen] = useState(false);
 
   const colors = useMemo(
     () => Array.from(new Set(product.variants.map((v) => v.color))),
@@ -78,15 +84,54 @@ export function ProductDetailClient({
   const cartQuantity = cartItem?.quantity ?? 0;
   const isInCart = cartQuantity > 0;
 
-  const images = useMemo(() => {
-    const variantImgs = (selectedVariant?.images ?? []).filter(
+  const { images, commonImagesCount } = useMemo(() => {
+    const commonImgs = (product.commonImages ?? product.images).filter(
       (img) => !img.cloudinary_url.trim().startsWith("/images/")
     );
-    if (variantImgs.length > 0) return variantImgs;
-    return product.images.filter(
+    const directVariantImgs = (selectedVariant?.images ?? []).filter(
       (img) => !img.cloudinary_url.trim().startsWith("/images/")
     );
-  }, [selectedVariant, product.images]);
+    const colorFallbackVariantImgs =
+      directVariantImgs.length > 0
+        ? directVariantImgs
+        : (
+            product.variants.find(
+              (v) =>
+                v.color === selectedColor &&
+                (v.images ?? []).some(
+                  (img) => !img.cloudinary_url.trim().startsWith("/images/")
+                )
+            )?.images ?? []
+          ).filter((img) => !img.cloudinary_url.trim().startsWith("/images/"));
+
+    const seenUrls = new Set<string>();
+    const commonUnique: typeof commonImgs = [];
+    for (const img of commonImgs) {
+      const url = img.cloudinary_url.trim();
+      if (!url || seenUrls.has(url)) continue;
+      seenUrls.add(url);
+      commonUnique.push(img);
+    }
+
+    const variantUnique: typeof commonImgs = [];
+    for (const img of colorFallbackVariantImgs) {
+      const url = img.cloudinary_url.trim();
+      if (!url || seenUrls.has(url)) continue;
+      seenUrls.add(url);
+      variantUnique.push(img);
+    }
+
+    return {
+      images: [...commonUnique, ...variantUnique],
+      commonImagesCount: commonUnique.length,
+    };
+  }, [
+    selectedVariant,
+    selectedColor,
+    product.variants,
+    product.commonImages,
+    product.images,
+  ]);
 
   const safeActiveImageIndex =
     activeImageIndex < images.length ? activeImageIndex : 0;
@@ -387,7 +432,17 @@ export function ProductDetailClient({
                           setSelectedSize(firstInStockForColor.size);
                         }
                       }
-                      setActiveImageIndex(0);
+                      const hasColorImages = product.variants.some(
+                        (v) =>
+                          v.color === color &&
+                          (v.images ?? []).some(
+                            (img) =>
+                              !img.cloudinary_url.trim().startsWith("/images/")
+                          )
+                      );
+                      setActiveImageIndex(
+                        hasColorImages ? commonImagesCount : 0
+                      );
                       setDraftQuantity(1);
                     }}
                     className={cn(
@@ -424,9 +479,21 @@ export function ProductDetailClient({
         {/* Size Selector */}
         {sizes.length > 0 && (
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted mb-2.5">
-              Size: <span className="text-foreground">{selectedSize}</span>
-            </p>
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">
+                Size: <span className="text-foreground">{selectedSize}</span>
+              </p>
+              {sizeChart && (
+                <button
+                  type="button"
+                  onClick={() => setSizeChartOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-ivory px-3 py-1 text-[11px] font-medium text-chocolate ring-1 ring-taupe/35 hover:bg-beige/70 hover:text-espresso transition-colors cursor-pointer"
+                >
+                  <Ruler className="h-3.5 w-3.5" />
+                  <span>Size Chart</span>
+                </button>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2">
               {sizes.map((size) => {
                 const matchingVariant = product.variants.find(
@@ -444,7 +511,6 @@ export function ProductDetailClient({
                     disabled={!variantInStock}
                     onClick={() => {
                       setSelectedSize(size);
-                      setActiveImageIndex(0);
                       setDraftQuantity(1);
                     }}
                     className={cn(
@@ -683,6 +749,22 @@ export function ProductDetailClient({
           </button>
         </div>
       </div>
+
+      {sizeChart && (
+        <SizeChartModal
+          open={sizeChartOpen}
+          onClose={() => setSizeChartOpen(false)}
+          sizeChart={sizeChart}
+          productName={product.name}
+          selectedSize={selectedSize}
+          availableSizes={sizes}
+          onSelectSize={(size) => {
+            setSelectedSize(size);
+            setActiveImageIndex(0);
+            setDraftQuantity(1);
+          }}
+        />
+      )}
     </div>
   );
 }

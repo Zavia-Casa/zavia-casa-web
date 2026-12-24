@@ -34,6 +34,7 @@ import {
   type CategoryOption,
 } from "@/components/admin/ProductFormModal";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
+import type { SizeChartData } from "@/lib/size-chart";
 import { cn, formatMoney } from "@/lib/utils";
 import type { AdminProductSort } from "@/app/admin/(console)/products/page";
 
@@ -42,6 +43,7 @@ interface AdminProductsClientProps {
   categories: CategoryOption[];
   sizes: AdminSizeOption[];
   colors: AdminColorOption[];
+  defaultSizeChart: SizeChartData;
   summary: {
     totalProducts: number;
     activeProducts: number;
@@ -78,6 +80,7 @@ export function AdminProductsClient({
   categories,
   sizes,
   colors,
+  defaultSizeChart,
   summary,
   pagination,
   filters,
@@ -821,6 +824,7 @@ export function AdminProductsClient({
         categories={categories}
         sizes={sizes}
         colors={colors}
+        defaultSizeChart={defaultSizeChart}
         onClose={() => setModalOpen(false)}
         onSaved={(msg) => {
           setModalOpen(false);
