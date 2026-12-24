@@ -4,6 +4,7 @@ import {
   parseHeroBannersRecord,
   parsePromoBannersRecord,
 } from "@/lib/catalog";
+import { parseSizeChartsConfig } from "@/lib/size-chart";
 import { createAdminClient } from "@/lib/supabase/server";
 import { toSafeErrorPayload, ValidationError } from "@/lib/errors";
 import type { OrderStatus } from "@/types/database";
@@ -416,47 +417,67 @@ export async function GET(request: NextRequest) {
         const totalPages = Math.max(1, Math.ceil(filteredTotal / pageSize));
 
         const productIds = (products ?? []).map((p) => p.id);
-        const [{ data: images }, { data: variants }, { data: features }] =
+        const [
+          { data: images },
+          { data: variants },
+          { data: features },
+          { data: sizeChartsRow },
+        ] = await Promise.all([
           productIds.length > 0
-            ? await Promise.all([
-                admin
-                  .from("product_images")
-                  .select(
-                    "id, product_id, variant_id, cloudinary_url, alt_text, display_order"
-                  )
-                  .in("product_id", productIds)
-                  .order("display_order", { ascending: true }),
-                admin
-                  .from("product_variants")
-                  .select(
-                    "id, product_id, sku, size, color, stock_quantity, price_paise, compare_at_price_paise, is_active"
-                  )
-                  .in("product_id", productIds),
-                admin
-                  .from("product_features")
-                  .select(
-                    "id, product_id, feature_key, feature_value, display_order"
-                  )
-                  .in("product_id", productIds)
-                  .order("display_order", { ascending: true }),
-              ])
-            : [{ data: [] }, { data: [] }, { data: [] }];
+            ? admin
+                .from("product_images")
+                .select(
+                  "id, product_id, variant_id, cloudinary_url, alt_text, display_order"
+                )
+                .in("product_id", productIds)
+                .order("display_order", { ascending: true })
+            : Promise.resolve({ data: [] }),
+          productIds.length > 0
+            ? admin
+                .from("product_variants")
+                .select(
+                  "id, product_id, sku, size, color, stock_quantity, price_paise, compare_at_price_paise, is_active"
+                )
+                .in("product_id", productIds)
+            : Promise.resolve({ data: [] }),
+          productIds.length > 0
+            ? admin
+                .from("product_features")
+                .select(
+                  "id, product_id, feature_key, feature_value, display_order"
+                )
+                .in("product_id", productIds)
+                .order("display_order", { ascending: true })
+            : Promise.resolve({ data: [] }),
+          admin
+            .from("site_settings")
+            .select("value")
+            .eq("key", "size_charts_config")
+            .maybeSingle(),
+        ]);
 
-        const enriched = (products ?? []).map((p) => ({
-          ...p,
-          images: (images ?? []).filter(
-            (i) => i.product_id === p.id && i.variant_id === null
-          ),
-          features: (features ?? []).filter((f) => f.product_id === p.id),
-          variants: (variants ?? [])
-            .filter((v) => v.product_id === p.id)
-            .map((v) => ({
-              ...v,
-              images: (images ?? []).filter(
-                (i) => i.product_id === p.id && i.variant_id === v.id
-              ),
-            })),
-        }));
+        const sizeChartsConfig = parseSizeChartsConfig(sizeChartsRow?.value);
+
+        const enriched = (products ?? []).map((p) => {
+          const sizeOverride = sizeChartsConfig.productOverrides[p.id];
+          return {
+            ...p,
+            images: (images ?? []).filter(
+              (i) => i.product_id === p.id && i.variant_id === null
+            ),
+            features: (features ?? []).filter((f) => f.product_id === p.id),
+            variants: (variants ?? [])
+              .filter((v) => v.product_id === p.id)
+              .map((v) => ({
+                ...v,
+                images: (images ?? []).filter(
+                  (i) => i.product_id === p.id && i.variant_id === v.id
+                ),
+              })),
+            sizeChartMode: sizeOverride?.mode ?? "default",
+            customSizeChart: sizeOverride?.customChart ?? null,
+          };
+        });
 
         return NextResponse.json({
           success: true,
@@ -465,6 +486,7 @@ export async function GET(request: NextRequest) {
             categories: categories ?? [],
             sizes: sizes ?? [],
             colors: colors ?? [],
+            defaultSizeChart: sizeChartsConfig.defaultChart,
             summary: {
               totalProducts,
               activeProducts,
@@ -495,14 +517,22 @@ export async function GET(request: NextRequest) {
       }
 
       case "sizes": {
-        const [{ data: sizes }, { data: variants }] = await Promise.all([
-          admin
-            .from("sizes")
-            .select("*")
-            .order("display_order", { ascending: true })
-            .order("name", { ascending: true }),
-          admin.from("product_variants").select("size_id, size"),
-        ]);
+        const [{ data: sizes }, { data: variants }, { data: sizeChartsRow }] =
+          await Promise.all([
+            admin
+              .from("sizes")
+              .select("*")
+              .order("display_order", { ascending: true })
+              .order("name", { ascending: true }),
+            admin.from("product_variants").select("size_id, size"),
+            admin
+              .from("site_settings")
+              .select("value")
+              .eq("key", "size_charts_config")
+              .maybeSingle(),
+          ]);
+
+        const sizeChartsConfig = parseSizeChartsConfig(sizeChartsRow?.value);
 
         const countById = new Map<string, number>();
         const countByName = new Map<string, number>();
@@ -524,7 +554,10 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({
           success: true,
-          data: { sizes: enrichedSizes },
+          data: {
+            sizes: enrichedSizes,
+            defaultSizeChart: sizeChartsConfig.defaultChart,
+          },
         });
       }
 

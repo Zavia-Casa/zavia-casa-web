@@ -5,7 +5,8 @@
 
 export const LOW_STOCK_THRESHOLD = 5;
 export const MAX_PRODUCT_IMAGES = 5;
-export const MAX_VARIANT_IMAGES = 5;
+export const MAX_VARIANT_COMMON_IMAGES = 2;
+export const MAX_VARIANT_IMAGES = 2;
 
 export function generateSlug(value: string): string {
   return value
@@ -118,13 +119,36 @@ export function generateVariantSku(
       .slice(0, 3)}`;
   }
 
-  const sz = size.replace(/[^a-zA-Z0-9]+/g, "").toUpperCase().slice(0, 6);
-  const col = color.replace(/[^a-zA-Z0-9]+/g, "").toUpperCase().slice(0, 6);
+  const sz = size.replace(/[^a-zA-Z0-9]+/g, "").toUpperCase().slice(0, 12);
+  const col = color.replace(/[^a-zA-Z0-9]+/g, "").toUpperCase().slice(0, 12);
 
   if (!sz && !col) {
     return `${prefix}-V${String(index + 1).padStart(2, "0")}`;
   }
   return `${prefix}-${sz || "OS"}-${col || "STD"}`;
+}
+
+/**
+ * Ensures an auto-generated SKU does not collide with any SKU already in `usedSkus`
+ * (case-insensitive). Mutates `usedSkus` by adding the returned unique SKU.
+ */
+export function claimUniqueSku(
+  baseSku: string,
+  usedSkus: Set<string>
+): string {
+  const cleanBase = baseSku.trim().toUpperCase() || "ZC-VAR";
+  if (!usedSkus.has(cleanBase)) {
+    usedSkus.add(cleanBase);
+    return cleanBase;
+  }
+
+  let counter = 2;
+  while (usedSkus.has(`${cleanBase}-${counter}`)) {
+    counter += 1;
+  }
+  const unique = `${cleanBase}-${counter}`;
+  usedSkus.add(unique);
+  return unique;
 }
 
 /**

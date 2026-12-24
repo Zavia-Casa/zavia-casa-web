@@ -15,6 +15,7 @@ import {
 } from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import { getWhatsAppConfig } from "@/lib/whatsapp-server";
+import { getSizeChartForProduct } from "@/lib/size-chart-server";
 import { ProductDetailClient } from "@/components/storefront/ProductDetailClient";
 import { ProductCard } from "@/components/storefront/ProductCard";
 
@@ -67,11 +68,16 @@ async function ProductDetailContent({
     notFound();
   }
 
-  const [relatedProducts, whatsappConfig] = await Promise.all([
+  const hasNonOneSize = product.variants.some(
+    (v) => v.size.trim().toLowerCase() !== "one size"
+  );
+
+  const [relatedProducts, whatsappConfig, sizeChart] = await Promise.all([
     product.category_id
       ? getRelatedProductsByCategory(product.category_id, product.id, 4)
       : Promise.resolve([]),
     getWhatsAppConfig(),
+    getSizeChartForProduct(product.id, hasNonOneSize),
   ]);
 
   return (
@@ -88,6 +94,7 @@ async function ProductDetailContent({
         product={product}
         whatsappNumber={whatsappConfig?.enabled ? whatsappConfig.number : null}
         whatsappStoreNote={whatsappConfig?.storeNote ?? null}
+        sizeChart={sizeChart}
       />
 
       {relatedProducts.length > 0 && (
