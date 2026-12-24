@@ -69,6 +69,13 @@ function isProductInStock(product: AdminProductRecord): boolean {
   return product.variants.some((v) => v.is_active && v.stock_quantity > 0);
 }
 
+function getTotalProductStock(product: AdminProductRecord): number {
+  return product.variants.reduce((sum, v) => {
+    if (!v.is_active) return sum;
+    return sum + Math.max(0, v.stock_quantity);
+  }, 0);
+}
+
 function getPrimarySku(product: AdminProductRecord): string {
   if (product.variants.length === 0) return "No SKU";
   if (product.variants.length === 1) return product.variants[0].sku;
@@ -469,6 +476,7 @@ export function AdminProductsClient({
               <tbody>
                 {products.map((product, index) => {
                   const inStock = isProductInStock(product);
+                  const totalStock = getTotalProductStock(product);
                   const primaryImg =
                     product.variants.find(
                       (v) =>
@@ -557,13 +565,15 @@ export function AdminProductsClient({
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
                           className={cn(
-                            "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                            "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums",
                             inStock
                               ? "bg-[#E8EFE6] text-[#2F5233]"
                               : "bg-[#F6EAE7] text-[#8A2C2C]"
                           )}
                         >
-                          {inStock ? "In Stock" : "Out of Stock"}
+                          {inStock
+                            ? `In Stock (${totalStock})`
+                            : "Out of Stock (0)"}
                         </span>
                       </td>
 
@@ -650,6 +660,7 @@ export function AdminProductsClient({
           <div className="md:hidden space-y-3">
             {products.map((product) => {
               const inStock = isProductInStock(product);
+              const totalStock = getTotalProductStock(product);
               const primaryImg =
                     product.variants.find(
                       (v) =>
@@ -725,13 +736,15 @@ export function AdminProductsClient({
                         </span>
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[10px] font-medium",
+                            "rounded-full px-2 py-0.5 text-[10px] font-medium tabular-nums",
                             inStock
                               ? "bg-[#E8EFE6] text-[#2F5233]"
                               : "bg-[#F6EAE7] text-[#8A2C2C]"
                           )}
                         >
-                          {inStock ? "In Stock" : "Out of Stock"}
+                          {inStock
+                            ? `In Stock (${totalStock})`
+                            : "Out of Stock (0)"}
                         </span>
                         {product.is_featured && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-medium text-chocolate">
@@ -865,7 +878,7 @@ export function AdminProductsClient({
             </h3>
             <p className="text-xs leading-relaxed text-muted">
               {confirmAction.type === "delete"
-                ? `Are you sure you want to permanently delete "${confirmAction.product.name}"? If this product has historical order references, deletion will be blocked and you should archive it instead.`
+                ? `Are you sure you want to permanently delete "${confirmAction.product.name}"? This will remove the product, its variants, and its images, while keeping existing order records intact.`
                 : confirmAction.product.is_active
                   ? `"${confirmAction.product.name}" will be hidden from the storefront while preserving all order history.`
                   : `"${confirmAction.product.name}" will become visible on the storefront again.`}

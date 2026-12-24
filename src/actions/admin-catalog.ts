@@ -131,20 +131,15 @@ export async function safeDeleteProductAction(
     const cleanId = parseWithSchema(uuidSchema, productId);
     const admin = createAdminClient();
 
-    const { count } = await admin
-      .from("order_items")
-      .select("id", { count: "exact", head: true })
-      .eq("product_id", cleanId);
-
-    if ((count ?? 0) > 0) {
-      throw new ConflictError(
-        "This product is referenced by historical orders and cannot be permanently deleted. Archive it instead."
-      );
-    }
-
     const { data: existingProductImages } = await admin
       .from("product_images")
       .select("cloudinary_url")
+      .eq("product_id", cleanId);
+
+    // Clear order_items references (preserving snapshot text/prices on historical orders)
+    await admin
+      .from("order_items")
+      .update({ product_id: null, variant_id: null })
       .eq("product_id", cleanId);
 
     const { error } = await admin.from("products").delete().eq("id", cleanId);

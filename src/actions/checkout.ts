@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "crypto";
+import { revalidatePath, updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getAuthenticatedUser } from "@/lib/auth";
@@ -158,6 +159,11 @@ export async function createOrderAction(
         currency: "INR",
         status: "created",
       });
+      updateTag("catalog");
+      revalidatePath("/admin/products");
+      revalidatePath("/admin/orders");
+      revalidatePath("/shop");
+      revalidatePath("/");
     }
 
     const { data: itemRows } = await admin

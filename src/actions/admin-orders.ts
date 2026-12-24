@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requireAdminUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -188,8 +188,10 @@ export async function updateOrderStatusAction(input: {
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${parsed.orderId}`);
     if (parsed.toStatus === "cancelled") {
+      updateTag("catalog");
       revalidatePath("/admin/products");
       revalidatePath("/shop");
+      revalidatePath("/");
     }
 
     return actionSuccess({
