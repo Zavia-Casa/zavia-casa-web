@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import type { HeroBannerConfig } from "@/lib/catalog";
@@ -88,42 +87,31 @@ export function HeroCarousel({ slides }: { slides: HeroBannerConfig[] }) {
               >
                 {(slide.imageUrl || slide.mobileImageUrl) && (
                   <div className="absolute inset-0">
-                    {slide.mobileImageUrl && (
-                      <Image
-                        src={slide.mobileImageUrl}
-                        alt={
-                          slide.imageAlt ||
-                          desktopTitle.join(" ") ||
-                          "Featured mobile banner"
-                        }
-                        fill
-                        priority={slideIdx === 0}
-                        fetchPriority={slideIdx === 0 ? "high" : "auto"}
-                        sizes="100vw"
-                        className={cn(
-                          "object-cover object-center",
-                          slide.imageUrl ? "sm:hidden" : ""
-                        )}
-                      />
-                    )}
-                    {slide.imageUrl && (
-                      <Image
-                        src={slide.imageUrl}
+                    <picture className="block h-full w-full">
+                      {slide.mobileImageUrl && (
+                        <source
+                          media="(max-width: 639px)"
+                          srcSet={slide.mobileImageUrl}
+                        />
+                      )}
+                      <img
+                        src={slide.imageUrl ?? slide.mobileImageUrl ?? ""}
                         alt={
                           slide.imageAlt ||
                           desktopTitle.join(" ") ||
                           "Featured banner"
                         }
-                        fill
-                        priority={slideIdx === 0}
-                        fetchPriority={slideIdx === 0 ? "high" : "auto"}
-                        sizes="(max-width: 768px) 100vw, 1320px"
+                        loading={slideIdx === 0 ? "eager" : "lazy"}
+                        decoding={slideIdx === 0 ? "sync" : "async"}
+                        fetchPriority={slideIdx === 0 ? "high" : "low"}
                         className={cn(
-                          "object-cover object-[72%_20%] sm:object-right-top",
-                          slide.mobileImageUrl ? "hidden sm:block" : ""
+                          "h-full w-full object-cover",
+                          slide.mobileImageUrl
+                            ? "object-center sm:object-right-top"
+                            : "object-[72%_20%] sm:object-right-top"
                         )}
                       />
-                    )}
+                    </picture>
                   </div>
                 )}
 

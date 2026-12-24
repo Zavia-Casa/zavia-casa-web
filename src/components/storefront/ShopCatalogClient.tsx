@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import type {
   CatalogCategory,
@@ -11,8 +11,6 @@ import type {
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ShopMobileFilterDrawer } from "@/components/storefront/ShopMobileFilterDrawer";
 import { cn } from "@/lib/utils";
-
-const PAGE_SIZE = 16;
 
 const PRICE_RANGES = [
   { key: "all", label: "All Prices", minPaise: undefined, maxPaise: undefined },
@@ -63,14 +61,18 @@ interface ShopCatalogClientProps {
   categories: CatalogCategory[];
   availableSizes: string[];
   products: CatalogProduct[];
-  defaultBannerImageUrl: string | null;
+  total: number;
+  pageSize: number;
 }
 
 export function ShopCatalogClient({
   categories,
   availableSizes,
   products,
+  total,
+  pageSize,
 }: ShopCatalogClientProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const searchKey = searchParams.toString();
 
@@ -135,7 +137,7 @@ export function ShopCatalogClient({
     if (next.featured) sp.set("featured", "true");
     if (next.page > 1) sp.set("page", String(next.page));
     const qs = sp.toString();
-    window.history.replaceState(null, "", qs ? `/shop?${qs}` : "/shop");
+    router.push(qs ? `/shop?${qs}` : "/shop", { scroll: false });
   }
 
   function applyFilters(patch: {
@@ -185,79 +187,9 @@ export function ShopCatalogClient({
     [categories, activeCategory]
   );
 
-  const activePrice = useMemo(
-    () => parsePriceKey(activePriceKey),
-    [activePriceKey]
-  );
-
-  const filteredProducts = useMemo(() => {
-    const list = products.filter((p) => {
-      if (activeCategory !== "all") {
-        if (!activeCategoryObj || p.category_id !== activeCategoryObj.id) {
-          return false;
-        }
-      }
-      if (featuredOnly && !p.is_featured) {
-        return false;
-      }
-      if (
-        typeof activePrice.minPaise === "number" &&
-        p.price_paise < activePrice.minPaise
-      ) {
-        return false;
-      }
-      if (
-        typeof activePrice.maxPaise === "number" &&
-        p.price_paise > activePrice.maxPaise
-      ) {
-        return false;
-      }
-      if (activeSize !== "all") {
-        const hasSize = p.variants.some(
-          (v) => v.is_active && v.stock_quantity > 0 && v.size === activeSize
-        );
-        if (!hasSize) return false;
-      }
-      return true;
-    });
-
-    const sorted = [...list];
-    switch (activeSort) {
-      case "price_asc":
-        sorted.sort((a, b) => a.price_paise - b.price_paise);
-        break;
-      case "price_desc":
-        sorted.sort((a, b) => b.price_paise - a.price_paise);
-        break;
-      case "featured":
-        sorted.sort((a, b) => {
-          if (a.is_featured !== b.is_featured) return a.is_featured ? -1 : 1;
-          return b.created_at.localeCompare(a.created_at);
-        });
-        break;
-      case "newest":
-      default:
-        sorted.sort((a, b) => b.created_at.localeCompare(a.created_at));
-        break;
-    }
-
-    return sorted;
-  }, [
-    products,
-    activeCategory,
-    activeCategoryObj,
-    featuredOnly,
-    activePrice,
-    activeSize,
-    activeSort,
-  ]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
-  const paginatedItems = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filteredProducts.slice(start, start + PAGE_SIZE);
-  }, [filteredProducts, safePage]);
+  const paginatedItems = products;
 
   const hasActiveFilters =
     activeCategory !== "all" ||
@@ -525,8 +457,7 @@ export function ShopCatalogClient({
           </p>
           <span className="h-1 w-1 rounded-full bg-taupe" aria-hidden="true" />
           <span className="text-[11px] font-medium text-chocolate">
-            {filteredProducts.length}{" "}
-            {filteredProducts.length === 1 ? "Piece" : "Pieces"}
+            {total} {total === 1 ? "Piece" : "Pieces"}
           </span>
         </div>
 
@@ -547,7 +478,7 @@ export function ShopCatalogClient({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
         {/* Mobile Bottom-to-Top Filter Sheet */}
         <ShopMobileFilterDrawer
-          totalCount={filteredProducts.length}
+          totalCount={total}
           hasActiveFilters={hasActiveFilters}
           onReset={resetAllFilters}
         >
@@ -569,9 +500,9 @@ export function ShopCatalogClient({
               </span>{" "}
               of{" "}
               <span className="font-medium text-foreground">
-                {filteredProducts.length}
+                {total}
               </span>{" "}
-              {filteredProducts.length === 1 ? "product" : "products"}
+              {total === 1 ? "product" : "products"}
             </p>
             {hasActiveFilters && (
               <button

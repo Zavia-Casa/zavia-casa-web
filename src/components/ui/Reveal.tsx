@@ -25,6 +25,13 @@ export function Reveal({ children, className, delay = 0, as = "div" }: RevealPro
       return () => cancelAnimationFrame(id);
     }
 
+    // Reveal immediately if already within or near the initial viewport
+    const rect = node.getBoundingClientRect();
+    if (rect.top <= window.innerHeight + 160) {
+      const id = requestAnimationFrame(() => setRevealed(true));
+      return () => cancelAnimationFrame(id);
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {

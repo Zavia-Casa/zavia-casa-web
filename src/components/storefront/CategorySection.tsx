@@ -58,7 +58,7 @@ export async function CategorySection() {
     id: c.id,
     name: c.name,
     slug: c.slug,
-    image: optimizeCloudinaryUrl(c.image_url, 600),
+    image: optimizeCloudinaryUrl(c.image_url, 400),
   }));
 
   const desktopTrackItems = [...items, ...items];

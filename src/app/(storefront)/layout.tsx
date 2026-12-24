@@ -36,7 +36,9 @@ export default function StorefrontLayout({
           <StorefrontGlobalSchema />
         </Suspense>
         <div className="min-h-screen flex flex-col bg-background text-foreground">
-          <PreIntroSplash />
+          <Suspense fallback={null}>
+            <PreIntroSplash />
+          </Suspense>
           <Suspense fallback={null}>
             <AnnouncementBar />
           </Suspense>

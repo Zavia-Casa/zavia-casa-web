@@ -50,9 +50,7 @@ export default function HomePage() {
         <HeroSection />
       </Suspense>
       <Suspense fallback={<CategorySectionSkeleton />}>
-        <Reveal>
-          <CategorySection />
-        </Reveal>
+        <CategorySection />
       </Suspense>
       <Suspense fallback={<NewArrivalsSectionSkeleton />}>
         <Reveal>
