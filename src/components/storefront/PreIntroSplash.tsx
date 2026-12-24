@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const INTRO_STORAGE_KEY = "zc_intro_shown_v1";
-const FADE_START_MS = 450;
-const REMOVE_MS = 750;
+const FADE_START_MS = 220;
+const REMOVE_MS = 450;
 
 function markIntroSeen() {
   try {
@@ -17,11 +18,19 @@ function markIntroSeen() {
 }
 
 export function PreIntroSplash() {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
   const [phase, setPhase] = useState<"showing" | "exiting" | "hidden">(
-    "showing"
+    isHome ? "showing" : "hidden"
   );
 
   useEffect(() => {
+    if (!isHome) {
+      markIntroSeen();
+      document.documentElement.classList.add("zc-intro-done");
+      return;
+    }
+
     const alreadyDone = document.documentElement.classList.contains(
       "zc-intro-done"
     );
@@ -61,9 +70,6 @@ export function PreIntroSplash() {
     if (phase === "hidden") return;
     if (document.documentElement.classList.contains("zc-intro-done")) return;
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         dismissIntro();
@@ -71,7 +77,6 @@ export function PreIntroSplash() {
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [phase]);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -17,8 +18,15 @@ import type { CatalogProduct } from "@/lib/catalog";
 import { optimizeCloudinaryUrl } from "@/lib/cloudinary/transform";
 import type { SizeChartData } from "@/lib/size-chart";
 import { useCart } from "@/components/storefront/CartProvider";
-import { SizeChartModal } from "@/components/storefront/SizeChartModal";
 import { cn, formatMoney } from "@/lib/utils";
+
+const SizeChartModal = dynamic(
+  () =>
+    import("@/components/storefront/SizeChartModal").then(
+      (m) => m.SizeChartModal
+    ),
+  { ssr: false }
+);
 
 interface ProductDetailClientProps {
   product: CatalogProduct;

@@ -7,7 +7,7 @@ export async function AllProductsSection() {
   const { items: products } = await queryActiveProducts({
     sort: "newest",
     page: 1,
-    pageSize: 48,
+    pageSize: 10,
   });
 
   if (products.length === 0) {

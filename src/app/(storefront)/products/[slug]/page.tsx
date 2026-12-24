@@ -62,7 +62,11 @@ async function ProductDetailContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await getActiveProductBySlug(slug);
+
+  const [product, whatsappConfig] = await Promise.all([
+    getActiveProductBySlug(slug),
+    getWhatsAppConfig(),
+  ]);
 
   if (!product) {
     notFound();
@@ -72,11 +76,10 @@ async function ProductDetailContent({
     (v) => v.size.trim().toLowerCase() !== "one size"
   );
 
-  const [relatedProducts, whatsappConfig, sizeChart] = await Promise.all([
+  const [relatedProducts, sizeChart] = await Promise.all([
     product.category_id
       ? getRelatedProductsByCategory(product.category_id, product.id, 4)
       : Promise.resolve([]),
-    getWhatsAppConfig(),
     getSizeChartForProduct(product.id, hasNonOneSize),
   ]);
 

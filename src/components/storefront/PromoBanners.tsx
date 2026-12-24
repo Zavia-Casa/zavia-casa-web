@@ -32,7 +32,7 @@ export async function NewArrivalsBanner() {
 
   if (!featured && products.length === 0) return null;
 
-  const imageUrl = "/images/new%20arrival.png";
+  const imageUrl = "/images/new-arrival.webp";
 
   return (
     <section
