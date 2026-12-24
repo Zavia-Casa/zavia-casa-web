@@ -427,3 +427,79 @@ export async function updateFooterBusinessDetailsAction(input: {
     return actionError(error);
   }
 }
+
+const sizeChartDataSchema = z.object({
+  columns: z
+    .array(z.string().trim().min(1, "Column name cannot be empty.").max(40))
+    .min(1, "At least one measurement column is required.")
+    .max(8, "At most 8 measurement columns are allowed."),
+  rows: z
+    .array(
+      z.object({
+        size: z.string().trim().min(1, "Size label cannot be empty.").max(20),
+        values: z.array(z.string().trim().max(30)).max(8),
+      })
+    )
+    .min(1, "At least one size row is required.")
+    .max(20, "At most 20 size rows are allowed."),
+  note: z.string().trim().max(160).optional(),
+});
+
+export async function updateDefaultSizeChartAction(input: {
+  columns: string[];
+  rows: { size: string; values: string[] }[];
+  note?: string;
+}): Promise<ActionResult<void>> {
+  try {
+    const adminUser = await requireAdminUser();
+    const parsed = parseWithSchema(sizeChartDataSchema, input);
+    const admin = createAdminClient();
+
+    const { data: existingRow } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "size_charts_config")
+      .maybeSingle();
+
+    const existingValue =
+      existingRow?.value &&
+      typeof existingRow.value === "object" &&
+      !Array.isArray(existingRow.value)
+        ? (existingRow.value as Record<string, unknown>)
+        : {};
+
+    const normalizedRows = parsed.rows.map((r) => ({
+      size: r.size,
+      values: parsed.columns.map((_, idx) => r.values[idx] ?? ""),
+    }));
+
+    const { error } = await admin.from("site_settings").upsert(
+      {
+        key: "size_charts_config",
+        value: {
+          ...existingValue,
+          default_chart: {
+            columns: parsed.columns,
+            rows: normalizedRows,
+            note: parsed.note || "Garment Measurements in Inches",
+          },
+        },
+        updated_by: adminUser.id,
+      },
+      { onConflict: "key" }
+    );
+
+    if (error) {
+      throw new ValidationError("Unable to save default size chart.");
+    }
+
+    updateTag("settings");
+    updateTag("catalog");
+    revalidatePath("/admin/sizes");
+    revalidatePath("/admin/products");
+    revalidatePath("/products", "layout");
+    return actionSuccess(undefined);
+  } catch (error) {
+    return actionError(error);
+  }
+}

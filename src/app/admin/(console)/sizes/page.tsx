@@ -29,7 +29,10 @@ export default function AdminSizesPage() {
           </button>
         </div>
       ) : (
-        <AdminSizesClient sizes={data.sizes} />
+        <AdminSizesClient
+          sizes={data.sizes}
+          initialDefaultSizeChart={data.defaultSizeChart}
+        />
       )}
     </div>
   );

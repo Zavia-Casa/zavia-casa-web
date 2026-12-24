@@ -88,6 +88,8 @@ export interface AdminProductsData {
     is_active: boolean;
     is_featured: boolean;
     product_type?: "single" | "variants";
+    sizeChartMode?: SizeChartMode;
+    customSizeChart?: SizeChartData | null;
     created_at: string;
     updated_at: string;
     images: {
@@ -134,6 +136,7 @@ export interface AdminProductsData {
     draftProducts: number;
     outOfStockProducts: number;
   };
+  defaultSizeChart: SizeChartData;
   pagination: {
     page: number;
     pageSize: number;
@@ -148,6 +151,11 @@ export interface AdminProductsData {
     sort: "newest" | "oldest" | "price_asc" | "price_desc" | "name_asc";
   };
 }
+
+import type {
+  SizeChartData,
+  SizeChartMode,
+} from "@/lib/size-chart";
 
 export interface AdminSizeOption {
   id: string;
@@ -166,6 +174,7 @@ export interface AdminColorOption {
 
 export interface AdminSizesData {
   sizes: (AdminSizeOption & { assignedCount: number })[];
+  defaultSizeChart: SizeChartData;
 }
 
 export interface AdminColorsData {
