@@ -282,6 +282,25 @@ export function ProductDetailClient({
     return map;
   }, [product.variants]);
 
+  const colorThumbnailByName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const v of product.variants) {
+      if (map.has(v.color)) continue;
+      const validImg = (v.images ?? []).find((img) => {
+        const u = img.cloudinary_url.trim();
+        return u.length > 0 && !u.startsWith("/images/");
+      });
+      if (validImg) {
+        map.set(
+          v.color,
+          optimizeCloudinaryUrl(validImg.cloudinary_url, 200) ??
+            validImg.cloudinary_url
+        );
+      }
+    }
+    return map;
+  }, [product.variants]);
+
   const activeImage = images[safeActiveImageIndex] ?? images[0];
 
   return (
@@ -387,17 +406,18 @@ export function ProductDetailClient({
           {product.description}
         </p>
 
-        {/* Color Selector (Round Swatches) */}
+        {/* Color Selector (One Variant Image Per Color) */}
         {colors.length > 0 && (
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted mb-2.5">
               Color: <span className="text-foreground">{selectedColor}</span>
             </p>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               {colors.map((color) => {
                 const hasStockForColor = product.variants.some(
                   (v) => v.color === color && v.is_active && v.stock_quantity > 0
                 );
+                const colorThumb = colorThumbnailByName.get(color);
                 const swatchHex = colorHexByName.get(color);
                 const isSelected = selectedColor === color;
 
@@ -433,25 +453,37 @@ export function ProductDetailClient({
                       setDraftQuantity(1);
                     }}
                     className={cn(
-                      "relative flex h-9 w-9 items-center justify-center rounded-full transition-all cursor-pointer",
+                      "relative h-16 w-[52px] sm:h-[72px] sm:w-[58px] overflow-hidden rounded-[8px] bg-ivory transition-all cursor-pointer shrink-0 flex items-center justify-center",
                       isSelected
-                        ? "ring-2 ring-chocolate ring-offset-2 ring-offset-background scale-105"
-                        : "ring-1 ring-black/20 hover:ring-chocolate/60",
-                      !hasStockForColor && "opacity-40 cursor-not-allowed"
+                        ? "ring-2 ring-chocolate ring-offset-2 ring-offset-background"
+                        : "ring-1 ring-taupe/40 hover:ring-chocolate/70",
+                      !hasStockForColor && "opacity-45 cursor-not-allowed"
                     )}
                     style={
-                      swatchHex ? { backgroundColor: swatchHex } : undefined
+                      !colorThumb && swatchHex
+                        ? { backgroundColor: swatchHex }
+                        : undefined
                     }
                   >
-                    {!swatchHex && (
-                      <span className="text-[10px] font-medium text-foreground">
-                        {color.slice(0, 2).toUpperCase()}
-                      </span>
+                    {colorThumb ? (
+                      <Image
+                        src={colorThumb}
+                        alt={color}
+                        fill
+                        sizes="64px"
+                        className="object-cover object-top"
+                      />
+                    ) : (
+                      !swatchHex && (
+                        <span className="px-1 text-[10px] font-medium text-foreground truncate">
+                          {color.slice(0, 3).toUpperCase()}
+                        </span>
+                      )
                     )}
                     {!hasStockForColor && (
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center bg-cream-light/30"
                       >
                         <span className="h-[1.5px] w-full -rotate-45 bg-foreground/70" />
                       </span>
